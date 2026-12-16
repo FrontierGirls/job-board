@@ -412,6 +412,44 @@ test("employer board catalogue: boards start off and unverified; enabling still 
   await rejects(admin(() => db.query("select public.admin_set_source_enabled($1, true, true)", [amazon.id])), /catalogue candidate/);
 });
 
+test("platform switch: admins switch a whole platform on with one terms confirmation; restricted and broken boards stay off", async () => {
+  await db.query(`insert into public.sources (key, name, connector, config, enabled, terms_status) values
+    ('lever-pt-a', 'PT A', 'lever', '{"company":"pt-a"}', false, 'unverified'),
+    ('lever-pt-b', 'PT B', 'lever', '{"company":"pt-b"}', false, 'restricted'),
+    ('lever-pt-c', 'PT C', 'lever', '{}', false, 'unverified')`);
+  const call = (who, on, confirmed) => who(() => db.query("select public.admin_set_platform_enabled('lever', $1, $2) as r", [on, confirmed]));
+  await rejects(call(fellow, true, true), /Administrator access required/);
+  await rejects(call(anon, true, true), /permission denied/);
+  await rejects(call(admin, true, false), /Confirm you have checked/);
+  await rejects(admin(() => db.query("select public.admin_set_platform_enabled('catalogue', true, true)")), /catalogue and manual/);
+  await rejects(admin(() => db.query("select public.admin_set_platform_enabled('nosuch', true, true)")), /No sources use/);
+
+  const before = (await db.query("select count(*)::int n from public.sources where connector <> 'lever' and enabled")).rows[0].n;
+  const r = (await call(admin, true, true)).rows[0].r;
+  const rows = Object.fromEntries((await db.query(
+    "select key, enabled, terms_status, terms_checked_by from public.sources where key like 'lever-pt-%'")).rows.map((x) => [x.key, x]));
+  assert.equal(rows["lever-pt-a"].enabled, true);
+  assert.equal(rows["lever-pt-a"].terms_status, "permitted");
+  assert.equal(rows["lever-pt-a"].terms_checked_by, adminId, "the confirming admin is recorded");
+  assert.equal(rows["lever-pt-b"].enabled, false, "restricted boards are never switched on");
+  assert.equal(rows["lever-pt-b"].terms_status, "restricted");
+  assert.equal(rows["lever-pt-c"].enabled, false, "boards with incomplete config are skipped");
+  assert.equal(rows["lever-pt-c"].terms_status, "unverified", "skipped boards keep their terms status");
+  assert.deepEqual(r.skipped.map((x) => x.key).sort(), ["lever-pt-b", "lever-pt-c"]);
+  assert.ok(r.changed >= 1);
+  const after = (await db.query("select count(*)::int n from public.sources where connector <> 'lever' and enabled")).rows[0].n;
+  assert.equal(after, before, "other platforms are untouched");
+
+  const again = (await call(admin, true, true)).rows[0].r;
+  assert.equal(again.changed, 0, "re-running changes nothing");
+  const off = (await call(admin, false, false)).rows[0].r;
+  assert.ok(off.changed >= 1);
+  const stillOn = (await db.query("select count(*)::int n from public.sources where connector = 'lever' and enabled")).rows[0].n;
+  assert.equal(stillOn, 0);
+  const kept = (await db.query("select terms_status from public.sources where key = 'lever-pt-a'")).rows[0];
+  assert.equal(kept.terms_status, "permitted", "switching off keeps the recorded terms check");
+});
+
 test("people list: admins only, invitation status from auth, no other auth data", async () => {
   await db.query("update auth.users set invited_at = now() where id = $1", [fellowId]);
   await db.query("update auth.users set invited_at = now() - interval '2 days', last_sign_in_at = now() where id = $1", [adminId]);

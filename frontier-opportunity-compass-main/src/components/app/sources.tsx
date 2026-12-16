@@ -98,6 +98,27 @@ async function setEnabled(v: { id: string; enabled: boolean; termsConfirmed: boo
   if (error) throw error;
 }
 
+type PlatformResult = {
+  changed: number;
+  already: number;
+  skipped: { key: string; name: string; reason: string }[];
+};
+
+async function setPlatformEnabled(v: {
+  connector: string;
+  label: string;
+  enabled: boolean;
+  termsConfirmed: boolean;
+}) {
+  const { data, error } = await getSupabase().rpc("admin_set_platform_enabled", {
+    p_connector: v.connector,
+    p_enabled: v.enabled,
+    p_terms_confirmed: v.termsConfirmed,
+  });
+  if (error) throw error;
+  return data as unknown as PlatformResult;
+}
+
 async function upsertSource(p_source: { [k: string]: Json }) {
   const { data, error } = await getSupabase().rpc("admin_upsert_source", { p_source });
   if (error) throw error;
@@ -159,6 +180,8 @@ export function SourcesPanel() {
           {failing > 0 ? ` · ${failing} need attention` : ""}
         </strong>
       </div>
+
+      <PlatformSwitches sources={connected} />
 
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap gap-2" role="group" aria-label="Filter sources">
@@ -400,6 +423,169 @@ function SourceCard({
       />
       {editing && <SourceSettingsDialog source={s} onOpenChange={setEditing} />}
     </li>
+  );
+}
+
+/** Switch every board of one employer platform on or off (admin_set_platform_enabled). */
+function PlatformSwitches({ sources }: { sources: SourceRow[] }) {
+  const [confirm, setConfirm] = useState<{ connector: string; label: string; on: boolean } | null>(
+    null,
+  );
+  const queryClient = useQueryClient();
+  const run = useMutation({
+    mutationFn: setPlatformEnabled,
+    onSuccess: (r, v) => {
+      const skipped = r.skipped.length;
+      toast.success(
+        v.enabled
+          ? `${v.label}: ${r.changed} board${r.changed === 1 ? "" : "s"} switched on` +
+              (r.already ? `, ${r.already} already on` : "") +
+              (skipped ? `. ${skipped} skipped: ${r.skipped.map((x) => x.name).join(", ")}` : ".")
+          : `${v.label}: ${r.changed} board${r.changed === 1 ? "" : "s"} switched off.`,
+        { duration: skipped ? 15000 : 6000 },
+      );
+      queryClient.invalidateQueries({ queryKey: ["admin"] });
+      setConfirm(null);
+    },
+    onError: (err) => toast.error(errorMessage(err), { duration: 10000 }),
+  });
+
+  const platforms = EMPLOYER_CONNECTORS.map((c) => {
+    const boards = sources.filter((s) => s.connector === c.value);
+    return {
+      ...c,
+      total: boards.length,
+      on: boards.filter((s) => s.enabled).length,
+      restricted: boards.filter((s) => !s.enabled && s.terms_status === "restricted").length,
+    };
+  }).filter((p) => p.total > 0);
+  if (platforms.length === 0) return null;
+  const current = confirm && platforms.find((p) => p.value === confirm.connector);
+
+  return (
+    <section aria-labelledby="platforms-heading" className="mb-6">
+      <h2 id="platforms-heading" className="mb-2 font-display text-lg font-semibold">
+        Platforms
+      </h2>
+      <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {platforms.map((p) => (
+          <li key={p.value} className="rounded-2xl border bg-card p-4 shadow-card">
+            <div className="flex items-baseline justify-between gap-2">
+              <h3 className="font-display font-semibold">{p.label}</h3>
+              <span className="text-sm text-muted-foreground">
+                <strong className="text-ink">{p.on}</strong> of {p.total} on
+              </span>
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button
+                size="sm"
+                className="rounded-full bg-spring text-ink hover:bg-spring/80"
+                disabled={p.on === p.total || run.isPending}
+                onClick={() => setConfirm({ connector: p.value, label: p.label, on: true })}
+              >
+                Switch all on
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className="rounded-full"
+                disabled={p.on === 0 || run.isPending}
+                onClick={() => setConfirm({ connector: p.value, label: p.label, on: false })}
+              >
+                Switch all off
+              </Button>
+            </div>
+          </li>
+        ))}
+      </ul>
+      {confirm && current && (
+        <PlatformDialog
+          label={confirm.label}
+          on={confirm.on}
+          count={confirm.on ? current.total - current.on : current.on}
+          restricted={current.restricted}
+          pending={run.isPending}
+          onOpenChange={(o) => !o && setConfirm(null)}
+          onConfirm={() =>
+            run.mutate({
+              connector: confirm.connector,
+              label: confirm.label,
+              enabled: confirm.on,
+              termsConfirmed: confirm.on,
+            })
+          }
+        />
+      )}
+    </section>
+  );
+}
+
+function PlatformDialog({
+  label,
+  on,
+  count,
+  restricted,
+  pending,
+  onOpenChange,
+  onConfirm,
+}: {
+  label: string;
+  on: boolean;
+  count: number;
+  restricted: number;
+  pending: boolean;
+  onOpenChange: (o: boolean) => void;
+  onConfirm: () => void;
+}) {
+  const [checked, setChecked] = useState(false);
+  const boards = `${count} ${label} board${count === 1 ? "" : "s"}`;
+  return (
+    <Dialog open onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle className="font-display">
+            {on ? `Switch on ${boards}?` : `Switch off ${boards}?`}
+          </DialogTitle>
+          <DialogDescription>
+            {on
+              ? `Discovery will read every ${label} board in the list from its next run. Your confirmation is recorded as the terms check on each board switched on.`
+              : `Discovery will stop reading these boards. Their roles already on the board stay, and their terms checks are kept.`}
+          </DialogDescription>
+        </DialogHeader>
+        {on && (
+          <>
+            {restricted > 0 && (
+              <p className="rounded-lg bg-sunshine/50 px-3 py-2 text-sm">
+                {restricted} board{restricted === 1 ? " is" : "s are"} marked restricted and will
+                stay off.
+              </p>
+            )}
+            <label className="flex items-start gap-2 text-sm">
+              <Checkbox
+                checked={checked}
+                onCheckedChange={(v) => setChecked(v === true)}
+                className="mt-0.5"
+              />
+              I have checked {label}&apos;s terms, access rules, attribution requirements and rate
+              limits, and they apply to every {label} board listed here.
+            </label>
+          </>
+        )}
+        <DialogFooter>
+          <Button variant="ghost" className="rounded-full" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button
+            className={cn("rounded-full", on && "bg-spring text-ink hover:bg-spring/80")}
+            variant={on ? "default" : "outline"}
+            disabled={(on && !checked) || pending}
+            onClick={onConfirm}
+          >
+            {pending ? "Working…" : on ? "Switch all on" : "Switch all off"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

@@ -82,6 +82,7 @@ Admins can `select` from `jobs`, `job_events`, `sources`, `discovery_runs`, `dis
 | `admin_update_job` | `p_job_id`, `p_changes` object of: title, company, location, region, workplace_type, opportunity_type, seniority, role_family, description, salary, apply_url, posted_at, deadline, uk_eligibility, eligibility_notes, sponsorship, internal_notes (`null`/`""` clears) | Edits; changed fields are locked against ingestion overwrite. Published jobs stay published. |
 | `admin_create_job` | `p_job` (same fields; `title` and `apply_url` required; optional `source_url`) | New manual job in `pending`. Since migration `20261216000100` a trigger sets a manual job's `posted_at` to when it was added (any supplied `posted_at` is ignored) and removes the `unknown_posting_date` flag. Discovered jobs keep the source's date (NULL when unknown). |
 | `admin_set_source_enabled` | `p_source_id`, `p_enabled`, `p_terms_confirmed` | Enabling requires a supported connector, valid config and confirmed terms. |
+| `admin_set_platform_enabled` | `p_connector`, `p_enabled`, `p_terms_confirmed` | Switches every board of one platform on or off. Switching on needs `p_terms_confirmed = true`, records the admin's terms check on each board it turns on, and skips (and reports) restricted or misconfigured boards. Returns `{connector, enabled, changed, already, skipped[]}`. |
 | `admin_upsert_source` | `p_source` `{id?}` or `{key, name, connector, config, website?, attribution?, notes?, terms_status?}` | Create (disabled) or update a source. Employer connectors need config `board_token` / `company` / `organization` / `company_id`. |
 | `admin_upsert_role_family` | `p_family` `{id?, name, job_titles[], match_terms[], search_terms[], enabled, sort_order}` | Create/update a role family. |
 | `admin_update_setting` | `p_key`, `p_value` | Numbers: `freshness_days` (1–90), `deadline_buffer_days` (0–60), `missing_runs_before_expiry` (1–10), `link_recheck_days` (1–30), `max_jobs_per_source` (10–5000). Boolean: `link_check_enabled`. Lists (migration 0500): `target_regions` ⊆ `london`, `north_west`, `uk_remote`, `uk_other` (never `outside_uk`; default the agreed first three) and `opportunity_types` ⊆ the 8 job types (default all). Lists must be non-empty; stored de-duplicated in canonical order. |
@@ -111,7 +112,7 @@ The Lovable admin uses only the operations above. Its People tab calls `admin_li
 `admin_archive_job`, `admin_restore_job`, plus table reads of `sources`, `discovery_runs` and
 `discovery_run_sources`, and the `trigger-discovery` Edge Function. Migration
 `20261215000400_employer_boards_and_source_research.sql` is data only: 42 employer boards (disabled,
-terms unverified) and research notes on catalogue sources. Migration `20261216000200_greenhouse_employer_boards.sql` is data only: 98 more Greenhouse boards (off, unverified).
+terms unverified) and research notes on catalogue sources. Migration `20261216000200_greenhouse_employer_boards.sql` is data only: 98 more Greenhouse boards (off, unverified). Migration `20261216000400_platform_switch.sql` adds `admin_set_platform_enabled` (Admin → Sources → Platforms).
 
 ## Edge Functions (signed-in admin; send the user's access token)
 

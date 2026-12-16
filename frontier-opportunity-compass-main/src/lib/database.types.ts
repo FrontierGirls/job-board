@@ -389,6 +389,10 @@ export type Database = {
         Args: { p_source_id: string; p_enabled: boolean; p_terms_confirmed?: boolean };
         Returns: SourceRow;
       };
+      admin_set_platform_enabled: {
+        Args: { p_connector: string; p_enabled: boolean; p_terms_confirmed?: boolean };
+        Returns: Json;
+      };
       admin_upsert_source: { Args: { p_source: Json }; Returns: SourceRow };
       admin_upsert_role_family: { Args: { p_family: Json }; Returns: RoleFamilyRow };
       admin_update_setting: { Args: { p_key: string; p_value: Json }; Returns: SettingRow };
