@@ -133,7 +133,21 @@ describe("filters", () => {
     const o = filterOptions(jobs);
     expect(o.location.slice(0, 3)).toEqual(["London", "North West England (all)", "Carlisle"]);
     expect(o.location.at(-1)).toBe("Remote (UK)");
-    expect(o.workplace).toEqual(["Hybrid", "On-site", "Remote"]);
+    expect(o.workplace).toEqual(["On-site", "Hybrid", "Remote", "Workplace not stated"]);
+  });
+  it("offers every filter choice even when no roles are loaded (a new or quiet board)", () => {
+    const o = filterOptions([], ["AI Adoption & Implementation", "Automation"]);
+    expect(o.family).toEqual(["AI Adoption & Implementation", "Automation"]);
+    expect(o.type).toContain("Internship");
+    expect(o.type).toHaveLength(8);
+    expect(o.workplace).toHaveLength(4);
+    expect(o.status).toEqual(["Pending Review", "Published", "Rejected", "Archived", "Expired"]);
+    expect(o.location).toContain("Manchester");
+    // Categories present in roles but not passed in are still offered (Fellows pass none).
+    expect(filterOptions(jobs).family).toEqual([
+      "AI Adoption & Implementation",
+      "Business Analysis",
+    ]);
   });
 });
 

@@ -40,25 +40,10 @@ import {
   WORKPLACE_LABELS,
   formatDate,
 } from "@/lib/jobs";
+import { useRoleFamilies } from "@/lib/role-families";
 import { getSupabase } from "@/lib/supabase";
 
 const NONE = "__none__";
-
-function useRoleFamilies() {
-  return useQuery({
-    queryKey: ["admin", "role-families"],
-    queryFn: async () => {
-      const { data, error } = await getSupabase()
-        .from("role_families")
-        .select("name")
-        .eq("enabled", true)
-        .order("sort_order");
-      if (error) throw error;
-      return (data ?? []).map((r) => r.name as string);
-    },
-    staleTime: 5 * 60_000,
-  });
-}
 
 function useJobRow(jobId: string | null) {
   return useQuery({

@@ -333,15 +333,34 @@ export function matchesLocation(j: Pick<BoardJob, "region" | "location">, option
   return label(REGION_LABELS, j.region) === option;
 }
 
-export function filterOptions(jobs: BoardJob[]): FilterOptions {
-  const uniq = (xs: (string | null | undefined)[]) =>
-    Array.from(new Set(xs.filter((x): x is string => !!x))).sort();
+/**
+ * Filter choices. Type, workplace and status always offer every value, and categories offer `categories`
+ * (admins pass every enabled category, in Settings order), so filters are complete even before roles
+ * arrive. Any other value present in the loaded roles is added after them.
+ */
+export function filterOptions(jobs: BoardJob[], categories: string[] = []): FilterOptions {
+  const merge = (base: string[], present: (string | null | undefined)[]) => {
+    const extra = present.filter((x): x is string => !!x && !base.includes(x));
+    return [...base, ...Array.from(new Set(extra)).sort()];
+  };
   return {
-    family: uniq(jobs.map((j) => j.role_family)),
+    family: merge(
+      categories,
+      jobs.map((j) => j.role_family),
+    ),
     location: locationOptions(jobs),
-    type: uniq(jobs.map((j) => label(OPPORTUNITY_LABELS, j.opportunity_type))),
-    workplace: uniq(jobs.map((j) => label(WORKPLACE_LABELS, j.workplace_type))),
-    status: uniq(jobs.map((j) => (j.status ? STATUS_LABELS[j.status] : null))),
+    type: merge(
+      Object.values(OPPORTUNITY_LABELS),
+      jobs.map((j) => label(OPPORTUNITY_LABELS, j.opportunity_type)),
+    ),
+    workplace: merge(
+      Object.values(WORKPLACE_LABELS),
+      jobs.map((j) => label(WORKPLACE_LABELS, j.workplace_type)),
+    ),
+    status: merge(
+      Object.values(STATUS_LABELS),
+      jobs.map((j) => (j.status ? STATUS_LABELS[j.status] : null)),
+    ),
   };
 }
 

@@ -36,6 +36,7 @@ import {
   type FellowJob,
   type Filters,
 } from "@/lib/jobs";
+import { useRoleFamilies } from "@/lib/role-families";
 import { getSupabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 
@@ -128,7 +129,8 @@ function AdminReview() {
     () => rankBySearch(filterJobs(jobs, filters), filters.q),
     [jobs, filters],
   );
-  const options = useMemo(() => filterOptions(jobs), [jobs]);
+  const families = useRoleFamilies();
+  const options = useMemo(() => filterOptions(jobs, families.data ?? []), [jobs, families.data]);
   const open = jobs.find((j) => j.id === openId) ?? null;
   const s = summaryQuery.data;
   const counts = useMemo(() => {
