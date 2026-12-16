@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ExternalLink, Play, RefreshCw } from "lucide-react";
+import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 
 import { EmptyState, Pill } from "@/components/app/job-ui";
@@ -52,6 +53,40 @@ export function useRuns() {
   });
 }
 
+/**
+ * When a run that was queued or running finishes, reload the review queue and summary (they are not
+ * polled) and say how many new roles it found, so admins do not have to refresh the page.
+ */
+function useRefreshWhenRunsFinish(runs: RunWithSources[] | undefined) {
+  const queryClient = useQueryClient();
+  const watching = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    if (!runs) return;
+    const finished = runs.filter((r) => watching.current.has(r.id) && !isActiveRun(r.status));
+    watching.current = new Set(runs.filter((r) => isActiveRun(r.status)).map((r) => r.id));
+    if (finished.length === 0) return;
+    queryClient.invalidateQueries({
+      predicate: (q) => q.queryKey[0] === "admin" && q.queryKey[1] !== "runs",
+    });
+    for (const r of finished) {
+      const added = Number((r.stats as { new?: number } | null)?.new ?? 0);
+      const found =
+        added > 0
+          ? `${added} new role${added === 1 ? "" : "s"} in Review`
+          : "no new roles this time";
+      if (r.status === "completed") toast.success(`Discovery finished: ${found}.`);
+      else if (r.status === "partial_failure")
+        toast.warning(
+          `Discovery finished with some sources failing: ${found}. See Discovery Runs.`,
+          {
+            duration: 10000,
+          },
+        );
+      else toast.error("Discovery failed. See Discovery Runs for the reason.", { duration: 10000 });
+    }
+  }, [runs, queryClient]);
+}
+
 export function RunStatusPill({ status }: { status: string | null | undefined }) {
   if (!status) return null;
   return (
@@ -69,6 +104,7 @@ export function RunDiscoveryButton({ className }: { className?: string }) {
   const queryClient = useQueryClient();
   const runs = useRuns();
   const active = (runs.data ?? []).some((r) => isActiveRun(r.status));
+  useRefreshWhenRunsFinish(runs.data);
   const mutation = useMutation({
     mutationFn: async () => {
       const { data, error } = await getSupabase().functions.invoke("trigger-discovery", {
