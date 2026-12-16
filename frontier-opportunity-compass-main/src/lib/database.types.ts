@@ -84,6 +84,8 @@ export type JobRow = {
   closed_reason: string | null;
   closed_at: Timestamp | null;
   priority_employer_id: string | null;
+  hidden_at: Timestamp | null;
+  hidden_by: string | null;
   published_at: Timestamp | null;
   reviewed_at: Timestamp | null;
   reviewed_by: string | null;
@@ -131,6 +133,20 @@ export type MyApplicationRow = {
   deadline: string | null;
   is_open: boolean;
 };
+
+export type MySavedJobRow = {
+  job_id: string;
+  saved_at: Timestamp;
+  title: string;
+  company: string | null;
+  location: string | null;
+  region: Region;
+  apply_url: string;
+  deadline: string | null;
+  is_open: boolean;
+};
+
+export type JobSaveRow = { user_id: string; job_id: string; saved_at: Timestamp };
 
 export type ProfileRow = {
   id: string;
@@ -419,6 +435,10 @@ export type Database = {
       fellow_mark_applied: { Args: { p_job_id: string }; Returns: JobApplicationRow };
       fellow_unmark_applied: { Args: { p_job_id: string }; Returns: undefined };
       fellow_my_applications: { Args: never; Returns: MyApplicationRow[] };
+      fellow_save_job: { Args: { p_job_id: string }; Returns: JobSaveRow };
+      fellow_unsave_job: { Args: { p_job_id: string }; Returns: undefined };
+      fellow_my_saved_jobs: { Args: never; Returns: MySavedJobRow[] };
+      update_my_profile: { Args: { p_full_name: string | null }; Returns: ProfileRow };
       admin_approve_job: {
         Args: { p_job_id: string; p_checklist: Json; p_note?: string | null };
         Returns: JobRow;
@@ -436,6 +456,10 @@ export type Database = {
       admin_set_priority_employer_enabled: {
         Args: { p_id: string; p_enabled: boolean };
         Returns: PriorityEmployerRow;
+      };
+      admin_delete_jobs: {
+        Args: { p_job_ids: string[]; p_note?: string | null };
+        Returns: Json;
       };
       admin_delete_priority_employer: {
         Args: { p_id: string };

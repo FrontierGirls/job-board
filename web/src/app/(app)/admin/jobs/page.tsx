@@ -22,7 +22,8 @@ export default async function AllJobsPage({ searchParams }: PageProps<"/admin/jo
   let query = supabase
     .from("jobs")
     .select("id, title, company, status, role_family, deadline, published_at, closed_reason, closed_at, first_seen_at, verification_status, source:sources(name)", { count: "exact" })
-    .eq("status", status as (typeof STATUSES)[number]);
+    .eq("status", status as (typeof STATUSES)[number])
+    .is("hidden_at", null); // roles deleted from the portal stay in the database only
   if (q) query = query.or(`title.ilike.*${q}*,company.ilike.*${q}*`);
   const from = (page - 1) * PAGE_SIZE;
   const { data: jobs, count, error } = await query

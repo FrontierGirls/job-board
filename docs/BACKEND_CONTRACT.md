@@ -65,6 +65,19 @@ application content). Each Fellow sees only their own rows; admins have no read 
 
 The `job_applications` table is readable (own rows only) but not writable by browser roles.
 
+### Saved roles and account (16 Dec 2026: `20261216000800_saved_jobs_and_account.sql`)
+
+A Fellow bookmarks roles to come back to, and can change their own display name. Same rules as application
+tracking: only (user, job, time) is stored; each member sees only their own rows; admins have no read access;
+the `job_saves` table is readable (own rows only) but not writable by browser roles.
+
+| RPC | Arguments | Effect |
+|---|---|---|
+| `fellow_save_job` | `p_job_id` | Saves the role for the caller (idempotent). Only for roles currently in `fellow_jobs`; otherwise `P0002`. |
+| `fellow_unsave_job` | `p_job_id` | Removes it from the caller's saved list. |
+| `fellow_my_saved_jobs` | none | `[{ job_id, saved_at, title, company, location, region, apply_url, deadline, is_open }]`, newest first. Closed roles stay listed with `is_open = false`. |
+| `update_my_profile` | `p_full_name` | Sets the caller's own `profiles.full_name` (whitespace collapsed, empty = null, max 100 characters). Cannot change email, role or status. |
+
 ## Admin operations (role = admin)
 
 Admins can `select` from `jobs`, `job_events`, `sources`, `discovery_runs`, `discovery_run_sources`, `role_families`,
@@ -84,6 +97,7 @@ Admins can `select` from `jobs`, `job_events`, `sources`, `discovery_runs`, `dis
 | `admin_set_source_enabled` | `p_source_id`, `p_enabled`, `p_terms_confirmed` | Enabling requires a supported connector, valid config and confirmed terms. |
 | `admin_upsert_priority_employer` | `p_employer` jsonb: `id?`, `name`, `aliases[]`, `careers_url`, `methods[]` (adzuna, reed, direct, careers_alert, manual), `adzuna_company`, `reed_keywords`, `direct_status`, `direct_source_key`, `alert_status`, `enabled?`, `notes` | Adds or edits a priority employer. Names (after removing legal endings) must not belong to another employer. Status becomes `untested` (or `not_configured` without Adzuna/Reed) and is never set to working by an admin; jobs are re-tagged. |
 | `admin_set_priority_employer_enabled` | `p_id`, `p_enabled` | Switches an employer's searches and badge on or off; re-tags jobs. |
+| `admin_delete_jobs` | `p_job_ids uuid[]`, `p_note?` | Deletes rejected, expired and removed (archived) roles from the admin portal (`20261216000700`): sets `jobs.hidden_at`/`hidden_by` and logs a `deleted` event. The rows stay, so discovery never re-adds them. Live roles are skipped. A deleted role that becomes pending or published again is un-hidden automatically. Returns `{deleted, skipped}`. Admin lists filter `hidden_at is null`. |
 | `admin_delete_priority_employer` | `p_id` | Removes an employer from the priority list (`20261216000600`). Its roles are kept and only lose the tag. Returns `{name, untagged_jobs}`. |
 | `admin_priority_coverage` | none | Per employer: `pending`, `published`, `total` jobs tagged, `latest_found_at`. |
 | `admin_set_platform_enabled` | `p_connector`, `p_enabled`, `p_terms_confirmed` | Switches every board of one platform on or off. Switching on needs `p_terms_confirmed = true`, records the admin's terms check on each board it turns on, and skips (and reports) restricted or misconfigured boards. Returns `{connector, enabled, changed, already, skipped[]}`. |
