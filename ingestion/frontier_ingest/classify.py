@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from dataclasses import dataclass
+from datetime import date, timedelta
 
 from .models import RawJob, RoleFamily
 
@@ -481,3 +482,80 @@ def extract_eligibility(description: str | None, max_sentences: int = 4) -> tupl
     else:
         sponsorship = "unknown"
     return ("\n".join(picked) or None), sponsorship
+
+
+# ---------------------------------------------------------------------------
+# Closing date stated in the advert text
+# ---------------------------------------------------------------------------
+
+_MONTHS = {m: i for i, m in enumerate(
+    ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october",
+     "november", "december"], start=1)}
+_MONTHS.update({m[:3]: i for m, i in list(_MONTHS.items())})
+_MONTHS["sept"] = 9
+_MON = r"(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sept|sep|oct|nov|dec)\.?"
+_DAY = r"(\d{1,2})(?:st|nd|rd|th)?"
+_WEEKDAY = r"(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day,?\s+)?"
+# Only explicit closing-date phrases: "meet tight deadlines" and similar never match.
+_CLOSING = re.compile(
+    r"\b(?:closing date(?: for applications)?|application deadline|applications? deadline|"
+    r"deadline for (?:applications|applying)(?: to this (?:role|position|job))?|"
+    r"applications? (?:will )?close(?:s)?(?: on| at)?|this (?:role|vacancy|advert|job) (?:will )?close(?:s)?(?: on)?|"
+    r"vacancy closes(?: on)?|closes on|apply (?:by|before|no later than))"
+    r"\s*(?:is|will be|date)?\s*[:\-–]?\s*(?:on\s+)?(?:(?:midnight|noon|\d{1,2}(?:[:.]\d{2})?\s*(?:am|pm))\s*,?\s*(?:on\s+)?)?",
+    re.I)
+_DATE_FORMS = [
+    re.compile(rf"^{_WEEKDAY}{_DAY}(?:\s+of)?\s+{_MON}(?:,?\s+(\d{{4}}))?\b", re.I),      # 4 January 2027
+    re.compile(rf"^{_WEEKDAY}{_MON}\s+{_DAY}(?:,?\s+(\d{{4}}))?\b", re.I),                 # January 4, 2027
+    re.compile(r"^(\d{1,2})[/.](\d{1,2})[/.](\d{4}|\d{2})\b"),                              # 04/01/2027 (UK)
+    re.compile(r"^(\d{4})-(\d{2})-(\d{2})\b"),                                              # 2027-01-04
+]
+
+
+def _strip_markup(text: str) -> str:
+    text = re.sub(r"<[^>]+>", " ", text)
+    text = re.sub(r"&nbsp;|&#160;", " ", text)
+    return re.sub(r"\s+", " ", text)
+
+
+def extract_deadline(description: str | None, reference: date) -> date | None:
+    """A closing date the advert states explicitly ("Closing Date: Monday 4 January 2027"), or None.
+
+    A date without a year takes the first such date on or after `reference` (normally the posting date) minus
+    a week. Dates more than a year away, or long past, are ignored. Never guesses when no date is stated.
+    """
+    if not description:
+        return None
+    text = _strip_markup(description)
+    for m in _CLOSING.finditer(text):
+        after = text[m.end(): m.end() + 60]
+        found = _parse_date_at(after, reference)
+        if found is not None and reference - timedelta(days=60) <= found <= reference + timedelta(days=365):
+            return found
+    return None
+
+
+def _parse_date_at(text: str, reference: date) -> date | None:
+    for i, form in enumerate(_DATE_FORMS):
+        m = form.match(text)
+        if not m:
+            continue
+        try:
+            if i == 0:
+                day, month, year = int(m.group(1)), _MONTHS[m.group(2).lower()], m.group(3)
+            elif i == 1:
+                month, day, year = _MONTHS[m.group(1).lower()], int(m.group(2)), m.group(3)
+            elif i == 2:
+                day, month, y = int(m.group(1)), int(m.group(2)), m.group(3)
+                year = str(2000 + int(y)) if len(y) == 2 else y
+            else:
+                return date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+            if year:
+                return date(int(year), month, day)
+            candidate = date(reference.year, month, day)
+            if candidate < reference - timedelta(days=7):
+                candidate = date(reference.year + 1, month, day)
+            return candidate
+        except (ValueError, KeyError):
+            return None
+    return None

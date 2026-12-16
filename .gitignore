@@ -34,3 +34,6 @@ venv/
 
 # Local-only test account notes
 *.local.md
+
+# Local review exports (e.g. priority employer CSV): never committed
+reports/

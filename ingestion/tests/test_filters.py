@@ -118,3 +118,23 @@ def test_admin_region_and_type_settings(families):
     assert evaluate(raw(title="Business Analyst Intern"), families, jobs_only, SRC, NOW).reason == \
         "opportunity_type_not_selected"
     assert evaluate(raw(), families, jobs_only, SRC, NOW).keep
+
+
+def test_closing_date_in_advert_text_is_kept_and_flagged(families):
+    d = decide(raw(description="Great role. Closing Date: Monday 4 January 2027. Interviews w/c 11 January."), families)
+    assert d.keep
+    assert d.job.deadline == date(2027, 1, 4)
+    assert d.job.deadline_source == "advert_text"
+    assert d.job.review_flags == ["deadline_from_advert"]
+
+
+def test_closing_date_from_text_still_obeys_the_deadline_buffer(families):
+    soon = (NOW + timedelta(days=3)).date()
+    d = decide(raw(description=f"Applications close on {soon:%d/%m/%Y}."), families)
+    assert not d.keep and d.reason == "deadline_too_soon"
+
+
+def test_api_deadline_wins_over_text(families):
+    d = decide(raw(deadline=date(2027, 2, 1), deadline_source="reed:expirationDate",
+                   description="Closing date: 4 January 2027"), families)
+    assert d.job.deadline == date(2027, 2, 1) and "deadline_from_advert" not in d.job.review_flags

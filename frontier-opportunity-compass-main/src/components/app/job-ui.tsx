@@ -33,7 +33,6 @@ import {
 } from "@/components/ui/sheet";
 import type { JobStatus } from "@/lib/database.types";
 import {
-  DEADLINES,
   EMPTY_FILTERS,
   FLAG_LABELS,
   OPPORTUNITY_LABELS,
@@ -83,15 +82,25 @@ export function DeadlineBadge({ job }: { job: Pick<BoardJob, "deadline"> }) {
         Deadline not stated
       </Pill>
     );
-  if (d < 0) return <Pill className="bg-destructive text-destructive-foreground">Expired</Pill>;
+  const closes = `Closes ${formatDate(job.deadline)}`;
+  if (d < 0)
+    return (
+      <Pill className="bg-destructive text-destructive-foreground">
+        Closed {formatDate(job.deadline)}
+      </Pill>
+    );
   if (isExpiringSoon(job))
     return (
       <Pill className="bg-bubblegum text-ink">
         <Clock3 className="size-3" />
-        Expiring Soon · {d} {d === 1 ? "day" : "days"}
+        {closes} · {d === 0 ? "today" : `${d} ${d === 1 ? "day" : "days"} left`}
       </Pill>
     );
-  return <Pill className="bg-secondary text-foreground">{d} days left</Pill>;
+  return (
+    <Pill className="bg-secondary text-foreground">
+      {closes} · {d} days left
+    </Pill>
+  );
 }
 
 function FilterSelect({
@@ -175,12 +184,12 @@ export function FilterBar({
   showStatus: boolean;
   familyLabel?: string;
   showWorkplace?: boolean;
-  /** Show the "Sort by" control (Most relevant / Date added). */
+  /** Show the "Sort by" control (Most relevant, Newest, Deadline: closing soonest / latest). */
   showSort?: boolean;
   /** Hide the keyword box when the page shows its own search field. */
   showSearch?: boolean;
 }) {
-  const selects = 4 + (showWorkplace ? 1 : 0) + (showStatus ? 1 : 0) + (showSort ? 1 : 0);
+  const selects = 3 + (showWorkplace ? 1 : 0) + (showStatus ? 1 : 0) + (showSort ? 1 : 0);
   const setF = (k: keyof Filters) => (v: string) => setFilters((f) => ({ ...f, [k]: v }));
   return (
     <div className="rounded-2xl border bg-card p-3 shadow-card sm:p-4">
@@ -229,12 +238,6 @@ export function FilterBar({
             onChange={setF("workplace")}
           />
         )}
-        <FilterSelect
-          label="Deadline"
-          value={filters.deadline}
-          options={DEADLINES}
-          onChange={setF("deadline")}
-        />
         {showStatus && (
           <FilterSelect
             label="Status"

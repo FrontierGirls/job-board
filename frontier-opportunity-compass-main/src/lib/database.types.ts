@@ -437,6 +437,10 @@ export type Database = {
         Args: { p_id: string; p_enabled: boolean };
         Returns: PriorityEmployerRow;
       };
+      admin_delete_priority_employer: {
+        Args: { p_id: string };
+        Returns: Json;
+      };
       admin_priority_coverage: { Args: never; Returns: PriorityCoverageRow[] };
       admin_set_platform_enabled: {
         Args: { p_connector: string; p_enabled: boolean; p_terms_confirmed?: boolean };

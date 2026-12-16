@@ -58,6 +58,7 @@ export const STATUS_LABELS: Record<string, string> = {
 export const FLAG_LABELS: Record<string, { label: string; help: string }> = {
   unknown_posting_date: { label: "Posting date unknown", help: "The source did not give a publication date. Check the advert." },
   unknown_deadline: { label: "No closing date", help: "No deadline was stated. Confirm on the advert or record the uncertainty." },
+  deadline_from_advert: { label: "Closing date read from the advert", help: "The closing date was read from the advert text. Check it on the advert before approving." },
   uk_eligibility_unclear: { label: "UK eligibility unclear", help: "Remote role with an ambiguous location (e.g. Europe, EMEA). Confirm UK applicants can apply." },
   location_unclear: { label: "Location unclear", help: "Could not tell where the role is based." },
   possible_duplicate: { label: "Possible duplicate", help: "Another live job has the same company and title from a different source." },

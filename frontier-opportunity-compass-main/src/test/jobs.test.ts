@@ -112,7 +112,7 @@ describe("filters", () => {
       "2",
     ]);
   });
-  it("filters by location, workplace, type and deadline labels", () => {
+  it("filters by location, workplace and type labels", () => {
     expect(
       filterJobs(jobs, { ...EMPTY_FILTERS, location: "North West England" }, NOW).map((j) => j.id),
     ).toEqual(["2"]);
@@ -122,12 +122,6 @@ describe("filters", () => {
     expect(filterJobs(jobs, { ...EMPTY_FILTERS, type: "Contract" }, NOW).map((j) => j.id)).toEqual([
       "3",
     ]);
-    expect(
-      filterJobs(jobs, { ...EMPTY_FILTERS, deadline: "Missing Deadline" }, NOW).map((j) => j.id),
-    ).toEqual(["2"]);
-    expect(
-      filterJobs(jobs, { ...EMPTY_FILTERS, deadline: "Expiring Soon" }, NOW).map((j) => j.id),
-    ).toEqual([base.id]);
   });
   it("builds filter options from the loaded roles", () => {
     const o = filterOptions(jobs);
@@ -224,11 +218,50 @@ describe("sorting", () => {
   it("orders by relevance rank (1 = best) by default", () => {
     expect(sortJobs(rows, EMPTY_FILTERS.sort).map((j) => j.id)).toEqual(["b", "c", "a"]);
   });
-  it("orders by date added, newest first", () => {
-    expect(sortJobs(rows, "Date added").map((j) => j.id)).toEqual(["a", "c", "b"]);
+  it("orders by newest first: added to the board for Fellows", () => {
+    expect(sortJobs(rows, "Newest").map((j) => j.id)).toEqual(["a", "c", "b"]);
+  });
+  it("orders admin rows by when they were added to the database", () => {
+    const admin = [
+      {
+        ...base,
+        id: "x",
+        first_seen_at: "2026-12-01T09:00:00Z",
+        published_at: "2026-12-15T09:00:00Z",
+      },
+      { ...base, id: "y", first_seen_at: "2026-12-14T09:00:00Z", published_at: null },
+    ];
+    expect(sortJobs(admin, "Newest").map((j) => j.id)).toEqual(["y", "x"]);
+  });
+  it("keeps the given order for Most relevant when there is no relevance rank (admin queue)", () => {
+    const admin = rows.map((r) => ({ ...r, relevance_rank: undefined }));
+    expect(sortJobs(admin, "Most relevant").map((j) => j.id)).toEqual(["a", "b", "c"]);
+  });
+  it("orders by deadline both ways; past and missing closing dates go last", () => {
+    const d = [
+      { ...base, id: "late", deadline: "2027-01-30" },
+      { ...base, id: "none", deadline: null },
+      { ...base, id: "soon", deadline: "2026-12-20" },
+      { ...base, id: "past", deadline: "2026-12-01" },
+      { ...base, id: "mid", deadline: "2027-01-05" },
+    ];
+    expect(sortJobs(d, "Deadline: closing soonest", NOW).map((j) => j.id)).toEqual([
+      "soon",
+      "mid",
+      "late",
+      "past",
+      "none",
+    ]);
+    expect(sortJobs(d, "Deadline: closing latest", NOW).map((j) => j.id)).toEqual([
+      "late",
+      "mid",
+      "soon",
+      "past",
+      "none",
+    ]);
   });
   it("does not mutate the input", () => {
-    sortJobs(rows, "Date added");
+    sortJobs(rows, "Newest");
     expect(rows.map((j) => j.id)).toEqual(["a", "b", "c"]);
   });
 });

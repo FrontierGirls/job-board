@@ -95,6 +95,7 @@ export const STATUS_LABELS: Record<JobStatus, string> = {
 export const FLAG_LABELS: Record<string, string> = {
   unknown_posting_date: "Posting date unknown",
   unknown_deadline: "No closing date",
+  deadline_from_advert: "Closing date read from the advert: check it",
   uk_eligibility_unclear: "UK eligibility unclear",
   location_unclear: "Location unclear",
   possible_duplicate: "Possible duplicate",
@@ -168,30 +169,6 @@ export const isExpiringSoon = (j: Pick<BoardJob, "deadline">, now?: Date) => {
   const d = daysUntil(j.deadline, now);
   return d !== null && d >= 0 && d <= 10;
 };
-
-export type DeadlineFilter = "Expiring Soon" | "7+ Days Left" | "Missing Deadline" | "Expired";
-export const DEADLINES: DeadlineFilter[] = [
-  "Expiring Soon",
-  "7+ Days Left",
-  "Missing Deadline",
-  "Expired",
-];
-
-function matchesDeadline(j: BoardJob, f: string, now?: Date): boolean {
-  const d = daysUntil(j.deadline, now);
-  switch (f) {
-    case "Expiring Soon":
-      return isExpiringSoon(j, now);
-    case "7+ Days Left":
-      return d !== null && d >= 7;
-    case "Missing Deadline":
-      return d === null;
-    case "Expired":
-      return d !== null && d < 0;
-    default:
-      return true;
-  }
-}
 
 // ---------------------------------------------------------------- display helpers
 
@@ -282,7 +259,6 @@ export interface Filters {
   location: string;
   type: string;
   workplace: string;
-  deadline: string;
   status: string;
   sort: string;
 }
@@ -292,7 +268,6 @@ export const EMPTY_FILTERS: Filters = {
   location: "All",
   type: "All",
   workplace: "All",
-  deadline: "All",
   status: "All",
   sort: "Most relevant",
 };
@@ -367,22 +342,45 @@ export function filterOptions(jobs: BoardJob[], categories: string[] = []): Filt
 
 // ---------------------------------------------------------------- sorting
 
-export type SortOption = "Most relevant" | "Date added";
-export const SORT_OPTIONS: SortOption[] = ["Most relevant", "Date added"];
+export type SortOption =
+  "Most relevant" | "Newest" | "Deadline: closing soonest" | "Deadline: closing latest";
+export const SORT_OPTIONS: SortOption[] = [
+  "Most relevant",
+  "Newest",
+  "Deadline: closing soonest",
+  "Deadline: closing latest",
+];
 
-const addedAt = (j: BoardJob) => Date.parse(j.published_at ?? j.posted_at ?? "") || 0;
+/** When the role was added: to the database for admins (first_seen_at), to the board for Fellows. */
+const addedAt = (j: BoardJob) =>
+  Date.parse(j.first_seen_at ?? j.published_at ?? j.posted_at ?? "") || 0;
 
 /**
- * "Most relevant" uses the database's relevance_rank (1 = best); "Date added" is when the role was
- * published to the board, newest first. Returns a new array.
+ * "Most relevant" uses the database's relevance_rank (1 = best) and otherwise keeps the given order
+ * (the admin queue arrives sorted by status and match). "Newest" puts the latest additions first.
+ * The deadline sorts put open closing dates first (soonest or latest), then past ones, then roles
+ * with no closing date. Returns a new array.
  */
-export function sortJobs(jobs: BoardJob[], sort: string): BoardJob[] {
+export function sortJobs(jobs: BoardJob[], sort: string, now?: Date): BoardJob[] {
   const byDate = (a: BoardJob, b: BoardJob) => addedAt(b) - addedAt(a);
-  if (sort === "Date added") return [...jobs].sort(byDate);
+  if (sort === "Newest") return [...jobs].sort(byDate);
+  if (sort === "Deadline: closing soonest" || sort === "Deadline: closing latest") {
+    const dir = sort === "Deadline: closing soonest" ? 1 : -1;
+    const group = (d: number | null) => (d === null ? 2 : d < 0 ? 1 : 0);
+    return [...jobs].sort((a, b) => {
+      const da = daysUntil(a.deadline, now);
+      const db = daysUntil(b.deadline, now);
+      const g = group(da) - group(db);
+      if (g !== 0) return g;
+      if (da === null || db === null) return byDate(a, b);
+      return dir * (da - db) || byDate(a, b);
+    });
+  }
   return [...jobs].sort(
     (a, b) =>
       (a.relevance_rank ?? Number.MAX_SAFE_INTEGER) -
-        (b.relevance_rank ?? Number.MAX_SAFE_INTEGER) || byDate(a, b),
+        (b.relevance_rank ?? Number.MAX_SAFE_INTEGER) ||
+      (a.relevance_rank != null ? byDate(a, b) : 0),
   );
 }
 
@@ -443,7 +441,6 @@ export function filterJobs(jobs: BoardJob[], f: Filters, now?: Date): BoardJob[]
       matchesLocation(j, f.location) &&
       (f.type === "All" || label(OPPORTUNITY_LABELS, j.opportunity_type) === f.type) &&
       (f.workplace === "All" || label(WORKPLACE_LABELS, j.workplace_type) === f.workplace) &&
-      (f.deadline === "All" || matchesDeadline(j, f.deadline, now)) &&
       (f.status === "All" || (j.status !== undefined && STATUS_LABELS[j.status] === f.status)),
   );
 }

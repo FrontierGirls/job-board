@@ -1,9 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ExternalLink, Pencil, Plus, Star } from "lucide-react";
+import { ExternalLink, Pencil, Plus, Star, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { EmptyState, Pill } from "@/components/app/job-ui";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -76,6 +86,28 @@ export function PriorityEmployersPanel() {
   const employers = useQuery({ queryKey: KEY, queryFn: fetchEmployers });
   const coverage = useQuery({ queryKey: ["admin", "priority-coverage"], queryFn: fetchCoverage });
   const [editing, setEditing] = useState<PriorityEmployer | "new" | null>(null);
+  const [deleting, setDeleting] = useState<PriorityEmployer | null>(null);
+
+  const remove = useMutation({
+    mutationFn: async (id: string) => {
+      const { data, error } = await getSupabase().rpc("admin_delete_priority_employer", {
+        p_id: id,
+      });
+      if (error) throw error;
+      return data as { name: string; untagged_jobs: number };
+    },
+    onSuccess: (r) => {
+      toast.success(
+        `${r.name} removed from priority employers.` +
+          (r.untagged_jobs > 0
+            ? ` Its ${r.untagged_jobs} role${r.untagged_jobs === 1 ? "" : "s"} stay${r.untagged_jobs === 1 ? "s" : ""}, without the badge.`
+            : ""),
+      );
+      setDeleting(null);
+      void qc.invalidateQueries({ queryKey: ["admin"] });
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
 
   const toggle = useMutation({
     mutationFn: async ({ id, enabled }: { id: string; enabled: boolean }) => {
@@ -178,12 +210,41 @@ export function PriorityEmployersPanel() {
               employer={e}
               coverage={coverage.data?.get(e.id)}
               onEdit={() => setEditing(e)}
+              onDelete={() => setDeleting(e)}
               onToggle={(enabled) => toggle.mutate({ id: e.id, enabled })}
               toggling={toggle.isPending && toggle.variables?.id === e.id}
             />
           ))}
         </ul>
       )}
+
+      <AlertDialog open={deleting !== null} onOpenChange={(o) => !o && setDeleting(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="font-display">
+              Remove {deleting?.name} from priority employers?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              It will no longer be searched or badged, and its search history here is deleted. Roles
+              already found stay in Review and on the board; they just lose the Priority Employer
+              badge. To pause it instead, use its On/Off switch. You can add it again later.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="rounded-full">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="rounded-full bg-destructive text-white hover:bg-destructive/90"
+              disabled={remove.isPending}
+              onClick={(ev) => {
+                ev.preventDefault();
+                if (deleting) remove.mutate(deleting.id);
+              }}
+            >
+              {remove.isPending ? "Removing…" : "Remove Employer"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {editing && (
         <EmployerDialog
@@ -199,12 +260,14 @@ function EmployerCard({
   employer: e,
   coverage,
   onEdit,
+  onDelete,
   onToggle,
   toggling,
 }: {
   employer: PriorityEmployer;
   coverage: PriorityCoverageRow | undefined;
   onEdit: () => void;
+  onDelete: () => void;
   onToggle: (enabled: boolean) => void;
   toggling: boolean;
 }) {
@@ -250,6 +313,16 @@ function EmployerCard({
             aria-label={`Edit ${e.name}`}
           >
             <Pencil className="size-4" />
+          </Button>
+          <Button
+            size="icon"
+            variant="ghost"
+            className="size-8 rounded-full text-destructive hover:bg-destructive/10 hover:text-destructive"
+            onClick={onDelete}
+            aria-label={`Remove ${e.name} from priority employers`}
+            title="Remove from priority employers"
+          >
+            <Trash2 className="size-4" />
           </Button>
         </div>
       </div>

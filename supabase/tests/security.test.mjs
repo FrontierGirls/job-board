@@ -96,6 +96,13 @@ test("fellows cannot see pending jobs, private tables or admin/ingestion functio
     /Administrator access required/);
   await rejects(fellow(() => db.query("select public.ingest_upsert_jobs($1, $2, '[]')", [runId, adzunaId])),
     /permission denied/);
+  // Priority employers (20261216000500/0600): admin functions check the role, ingestion ones are service-role only.
+  await rejects(fellow(() => db.query("select public.admin_delete_priority_employer(gen_random_uuid())")),
+    /Administrator access required/);
+  await rejects(fellow(() => db.query("select public.admin_upsert_priority_employer('{\"name\":\"X\"}')")),
+    /Administrator access required/);
+  await rejects(fellow(() => db.query("select public.ingest_record_priority_results(null, '[]')")), /permission denied/);
+  await rejects(fellow(() => db.query("select public.ingest_api_usage('adzuna')")), /permission denied/);
   await rejects(fellow(() => db.query("update public.profiles set role = 'admin' where id = $1", [fellowId])),
     /permission denied/);
   await rejects(fellow(() => db.query("update public.jobs set status = 'published'")), /permission denied/);

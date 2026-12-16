@@ -29,6 +29,7 @@ import {
   emailDraft,
   filterJobs,
   rankBySearch,
+  sortJobs,
   filterOptions,
   fromAdminRow,
   whatsappDraft,
@@ -130,7 +131,10 @@ function AdminReview() {
   const visible = useMemo(
     () =>
       rankBySearch(
-        filterJobs(priorityOnly ? jobs.filter((j) => j.priority_employer_id) : jobs, filters),
+        sortJobs(
+          filterJobs(priorityOnly ? jobs.filter((j) => j.priority_employer_id) : jobs, filters),
+          filters.sort,
+        ),
         filters.q,
       ),
     [jobs, filters, priorityOnly],
@@ -145,9 +149,9 @@ function AdminReview() {
     return c;
   }, [jobs]);
   const pending = counts.pending ?? 0;
-  const moreFilters = (["family", "location", "type", "workplace", "deadline"] as const).filter(
-    (k) => filters[k] !== "All",
-  ).length;
+  const moreFilters =
+    (["family", "location", "type", "workplace"] as const).filter((k) => filters[k] !== "All")
+      .length + (filters.sort !== EMPTY_FILTERS.sort ? 1 : 0);
   const filtersNarrowed = moreFilters > 0 || filters.q.trim() !== "" || priorityOnly;
   const priorityCount = useMemo(
     () =>
@@ -319,6 +323,7 @@ function AdminReview() {
                   options={{ ...options, status: Object.values(STATUS_LABELS) }}
                   showStatus={false}
                   showSearch={false}
+                  showSort
                   familyLabel="Category"
                 />
               </div>

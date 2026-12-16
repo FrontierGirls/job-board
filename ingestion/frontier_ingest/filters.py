@@ -20,6 +20,7 @@ from .classify import (
     classify_geography,
     classify_opportunity_type,
     classify_seniority,
+    extract_deadline,
     extract_eligibility,
     match_role_family,
 )
@@ -114,6 +115,12 @@ def evaluate(
     elif raw.posted_at < now - timedelta(days=settings.freshness_days):
         return Decision(False, "too_old")
 
+    if raw.deadline is None:
+        stated = extract_deadline(raw.description, (raw.posted_at or now).date())
+        if stated is not None:
+            # Read from the advert's own text: kept, but flagged so an admin checks it before approving.
+            raw.deadline, raw.deadline_source = stated, "advert_text"
+            flags.append("deadline_from_advert")
     if raw.deadline is None:
         flags.append("unknown_deadline")
     elif raw.deadline < today + timedelta(days=settings.deadline_buffer_days):

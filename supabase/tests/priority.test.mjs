@@ -148,3 +148,28 @@ test("Adzuna limits are validated settings", async () => {
   const v = (await db.query("select value from public.app_settings where key = 'adzuna_calls_per_month'")).rows[0].value;
   assert.equal(v, 2500);
 });
+
+test("admins delete an employer from the list; its roles stay and only lose the tag", async () => {
+  await upsert([job({ source_job_id: "p-del", company: "Revolut Ltd", title: "Operations Analyst" })]);
+  const created = (await admin(() => db.query("select * from public.admin_upsert_priority_employer($1)", [JSON.stringify({
+    name: "Revolut", methods: ["careers_alert", "manual"],
+  })]))).rows[0];
+  const before = await jobByExt("p-del");
+  assert.equal(before.priority_employer_id, created.id);
+
+  await rejects(fellow(() => db.query("select public.admin_delete_priority_employer($1)", [created.id])), /admin|permission/i);
+  await rejects(anon(() => db.query("select public.admin_delete_priority_employer($1)", [created.id])), /permission/i);
+
+  const out = (await admin(() => db.query("select public.admin_delete_priority_employer($1) as r", [created.id]))).rows[0].r;
+  assert.deepEqual(out, { name: "Revolut", untagged_jobs: 1 });
+  assert.equal(await employer("Revolut"), undefined);
+  const after = await jobByExt("p-del");
+  assert.ok(after, "the role itself is not deleted");
+  assert.equal(after.priority_employer_id, null);
+  assert.equal(after.status, before.status);
+  assert.equal(after.title, before.title);
+
+  await rejects(admin(() => db.query("select public.admin_delete_priority_employer($1)", [created.id])), /not found/);
+  // The name is free again: it can be re-added later.
+  await admin(() => db.query("select public.admin_upsert_priority_employer($1)", [JSON.stringify({ name: "Revolut" })]));
+});
