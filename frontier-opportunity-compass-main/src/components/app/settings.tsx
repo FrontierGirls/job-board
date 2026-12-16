@@ -30,6 +30,10 @@ const RULE_ORDER = [
   "link_recheck_days",
   "missing_runs_before_expiry",
   "max_jobs_per_source",
+  "adzuna_calls_per_run",
+  "adzuna_calls_per_day",
+  "adzuna_calls_per_week",
+  "adzuna_calls_per_month",
 ];
 
 function useSettings() {

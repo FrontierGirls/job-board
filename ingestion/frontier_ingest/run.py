@@ -29,6 +29,7 @@ from typing import Any
 
 from .connectors import REGISTRY, ConnectorConfigError, Context
 from .db import Supabase
+from .employers import API_HOSTS, EmployerSearch, PriorityEmployer
 from .filters import Settings, evaluate
 from .http import Http
 from .links import check_links
@@ -49,6 +50,7 @@ class SourceOutcome:
     error: str | None = None
     duration_ms: int = 0
     kept: list[NormalisedJob] = field(default_factory=list)
+    priority: list[EmployerSearch] = field(default_factory=list)
 
 
 @dataclass
@@ -89,6 +91,28 @@ def load_config(db: Supabase | None, only: list[str] | None) -> tuple[Settings, 
     return settings, families, sources
 
 
+def load_priority_employers(db: Supabase | None) -> list[PriorityEmployer]:
+    if db is None:
+        return []
+    rows = db.select("priority_employers", {
+        "select": "id,name,aliases,match_keys,methods,adzuna_company,reed_keywords",
+        "enabled": "eq.true", "order": "name"})
+    return [PriorityEmployer.from_row(r) for r in rows]
+
+
+def adzuna_allowance(db: Supabase | None, settings: Settings) -> tuple[int, dict[str, Any]]:
+    """Adzuna calls this run may make: the per-run limit, capped by what is left of today's, this week's
+    and this month's limits after the calls already recorded (rolling 1, 7 and 30 days)."""
+    used: dict[str, Any] = {"day": 0, "week": 0, "month": 0}
+    if db is not None:
+        used = db.rpc("ingest_api_usage", {"p_provider": "adzuna"}) or used
+    allowance = min(settings.adzuna_calls_per_run,
+                    settings.adzuna_calls_per_day - int(used.get("day") or 0),
+                    settings.adzuna_calls_per_week - int(used.get("week") or 0),
+                    settings.adzuna_calls_per_month - int(used.get("month") or 0))
+    return max(0, allowance), used
+
+
 # ---------------------------------------------------------------------------
 # One source
 # ---------------------------------------------------------------------------
@@ -101,13 +125,16 @@ def process_source(source: Source, ctx: Context, *, db: Supabase | None, run_id:
         return SourceOutcome(source, "skipped", error=f"No connector called '{source.connector}'")
 
     connector = connector_cls(source, ctx)
+    requests_before = dict(ctx.http.request_counts)
     try:
         result = connector.fetch()
     except ConnectorConfigError as exc:
-        return SourceOutcome(source, "failed", error=str(exc), duration_ms=_ms(started))
+        return SourceOutcome(source, "failed", error=str(exc), duration_ms=_ms(started),
+                             counts=_failed_counts(requests_before, ctx))
     except Exception as exc:  # isolate every source failure
         log.exception("Source %s failed", source.key)
-        return SourceOutcome(source, "failed", error=f"{exc.__class__.__name__}: {exc}", duration_ms=_ms(started))
+        return SourceOutcome(source, "failed", error=f"{exc.__class__.__name__}: {exc}", duration_ms=_ms(started),
+                             counts=_failed_counts(requests_before, ctx))
 
     reasons: Counter[str] = Counter()
     passed = []
@@ -145,6 +172,12 @@ def process_source(source: Source, ctx: Context, *, db: Supabase | None, run_id:
             elif res.status == "error":
                 job.review_flags.append("link_unverified")
 
+    searches: list[EmployerSearch] = list(getattr(connector, "priority_searches", None) or [])
+    if searches:
+        kept_ids = {j.source_job_id for j in kept}
+        for search in searches:
+            search.matched = sum(1 for i in set(search.job_ids) if i in kept_ids)
+
     counts: dict[str, Any] = {
         "fetched": len(result.jobs),
         "matched": len(kept),
@@ -154,6 +187,12 @@ def process_source(source: Source, ctx: Context, *, db: Supabase | None, run_id:
     }
     if result.notes:
         counts["notes"] = result.notes[:10]
+    api_calls = _api_calls(requests_before, ctx.http.request_counts)
+    if api_calls:
+        counts["api_calls"] = api_calls
+    if searches:
+        counts["priority"] = {"employers": len(searches), "found": sum(s.found for s in searches),
+                              "matched": sum(s.matched for s in searches)}
 
     if not dry_run and db is not None:
         totals: Counter[str] = Counter()
@@ -175,7 +214,7 @@ def process_source(source: Source, ctx: Context, *, db: Supabase | None, run_id:
         }) or {}
         counts["expired_missing"] = int(reconcile.get("expired") or 0)
 
-    return SourceOutcome(source, "success", counts=counts, duration_ms=_ms(started), kept=kept)
+    return SourceOutcome(source, "success", counts=counts, duration_ms=_ms(started), kept=kept, priority=searches)
 
 
 # ---------------------------------------------------------------------------
@@ -200,8 +239,18 @@ def run_discovery(db: Supabase | None, *, run_id: str | None = None, trigger: st
 
         settings, families, sources = load_config(db, only)
         do_links = settings.link_check_enabled if link_check is None else link_check
+        searches_apis = any(s.connector in ("adzuna", "reed") for s in sources)
+        employers = load_priority_employers(db) if searches_apis else []
+        allowance, used = adzuna_allowance(db if searches_apis else None, settings)
         ctx = Context(http=http or Http(), settings=settings, families=families, log=log,
-                      env=env if env is not None else dict(os.environ))
+                      env=env if env is not None else dict(os.environ),
+                      priority_employers=employers, call_allowance={"adzuna": allowance})
+        if any(s.connector == "adzuna" for s in sources):
+            log.info("Adzuna calls available this run: %s (already used: %s today, %s this week, %s this month; "
+                     "limits %s/%s/%s)", allowance, used.get("day"), used.get("week"), used.get("month"),
+                     settings.adzuna_calls_per_day, settings.adzuna_calls_per_week, settings.adzuna_calls_per_month)
+        if employers:
+            log.info("Priority employers: %s", ", ".join(e.name for e in employers))
 
         outcomes = []
         for source in sources:
@@ -210,10 +259,17 @@ def run_discovery(db: Supabase | None, *, run_id: str | None = None, trigger: st
                                      link_check=do_links, now=now)
             outcomes.append(outcome)
             log.info("  %s: %s", outcome.status, outcome.error or _brief(outcome.counts))
+            for search in outcome.priority:
+                log.info("    priority %s via %s: %s, %s call(s), %s found, %s matched%s", search.employer,
+                         search.provider, search.status, search.calls, search.found, search.matched,
+                         f", {search.mismatched} other companies dropped" if search.mismatched else "")
             if writes:
                 db.rpc("ingest_record_source_result", {
                     "p_run_id": active_run, "p_source_id": source.id, "p_status": outcome.status,
                     "p_counts": outcome.counts, "p_error": outcome.error, "p_duration_ms": outcome.duration_ms})
+                if outcome.priority:
+                    db.rpc("ingest_record_priority_results", {
+                        "p_run_id": active_run, "p_results": [x.to_payload() for x in outcome.priority]})
 
         expired_deadline = expired_links = rechecked = 0
         if writes:
@@ -299,6 +355,21 @@ def recheck_live_links(db: Supabase, run_id: str, settings: Settings, now: datet
 # CLI
 # ---------------------------------------------------------------------------
 
+def _api_calls(before: dict[str, int], after: dict[str, int]) -> dict[str, int]:
+    calls: dict[str, int] = {}
+    for host, n in after.items():
+        provider = API_HOSTS.get(host)
+        delta = n - before.get(host, 0)
+        if provider and delta > 0:
+            calls[provider] = calls.get(provider, 0) + delta
+    return calls
+
+
+def _failed_counts(before: dict[str, int], ctx: Context) -> dict[str, Any]:
+    calls = _api_calls(before, ctx.http.request_counts)
+    return {"api_calls": calls} if calls else {}
+
+
 def _ms(started: float) -> int:
     return int((time.monotonic() - started) * 1000)
 
@@ -327,6 +398,9 @@ def print_dry_run(summary: RunSummary) -> None:
     for o in summary.outcomes:
         print(f"\n=== {o.source.name}: {o.status} {o.error or ''}")
         print(f"    {_brief(o.counts)}  dropped={o.counts.get('dropped')}")
+        for p in o.priority:
+            print(f"    priority {p.employer} via {p.provider}: {p.status}, {p.calls} call(s), {p.found} found, "
+                  f"{p.matched} matched" + (f" ({p.note})" if p.note else ""))
         for j in sorted(o.kept, key=lambda x: -(x.fit_score or 0))[:25]:
             flags = f"  [{', '.join(j.review_flags)}]" if j.review_flags else ""
             posted = j.posted_at.date().isoformat() if j.posted_at else "?"

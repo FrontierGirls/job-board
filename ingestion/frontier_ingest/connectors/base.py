@@ -16,6 +16,7 @@ import os
 from dataclasses import dataclass, field
 from typing import Any, ClassVar
 
+from ..employers import API_HOSTS, PriorityEmployer
 from ..filters import Settings
 from ..http import Http
 from ..models import FetchResult, RawJob, RoleFamily, Source
@@ -32,6 +33,22 @@ class Context:
     families: list[RoleFamily]
     log: logging.Logger
     env: dict[str, str] = field(default_factory=lambda: dict(os.environ))
+    priority_employers: list[PriorityEmployer] = field(default_factory=list)
+    # Most API calls this run may still make, per provider (None = no limit). Set from settings and
+    # the calls already recorded today / this week / this month.
+    call_allowance: dict[str, int] = field(default_factory=dict)
+
+    def calls_made(self, provider: str) -> int:
+        return sum(n for host, n in self.http.request_counts.items() if API_HOSTS.get(host) == provider)
+
+    def calls_left(self, provider: str) -> int | None:
+        allowance = self.call_allowance.get(provider)
+        return None if allowance is None else max(0, allowance - self.calls_made(provider))
+
+    def can_call(self, provider: str, retries: int = 2) -> bool:
+        """True when one more request, with its possible retries, still fits the allowance."""
+        left = self.calls_left(provider)
+        return left is None or left >= 1 + retries
 
     def search_terms(self) -> list[str]:
         seen: list[str] = []

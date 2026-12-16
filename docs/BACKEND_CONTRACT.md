@@ -82,6 +82,9 @@ Admins can `select` from `jobs`, `job_events`, `sources`, `discovery_runs`, `dis
 | `admin_update_job` | `p_job_id`, `p_changes` object of: title, company, location, region, workplace_type, opportunity_type, seniority, role_family, description, salary, apply_url, posted_at, deadline, uk_eligibility, eligibility_notes, sponsorship, internal_notes (`null`/`""` clears) | Edits; changed fields are locked against ingestion overwrite. Published jobs stay published. |
 | `admin_create_job` | `p_job` (same fields; `title` and `apply_url` required; optional `source_url`) | New manual job in `pending`. Since migration `20261216000100` a trigger sets a manual job's `posted_at` to when it was added (any supplied `posted_at` is ignored) and removes the `unknown_posting_date` flag. Discovered jobs keep the source's date (NULL when unknown). |
 | `admin_set_source_enabled` | `p_source_id`, `p_enabled`, `p_terms_confirmed` | Enabling requires a supported connector, valid config and confirmed terms. |
+| `admin_upsert_priority_employer` | `p_employer` jsonb: `id?`, `name`, `aliases[]`, `careers_url`, `methods[]` (adzuna, reed, direct, careers_alert, manual), `adzuna_company`, `reed_keywords`, `direct_status`, `direct_source_key`, `alert_status`, `enabled?`, `notes` | Adds or edits a priority employer. Names (after removing legal endings) must not belong to another employer. Status becomes `untested` (or `not_configured` without Adzuna/Reed) and is never set to working by an admin; jobs are re-tagged. |
+| `admin_set_priority_employer_enabled` | `p_id`, `p_enabled` | Switches an employer's searches and badge on or off; re-tags jobs. |
+| `admin_priority_coverage` | none | Per employer: `pending`, `published`, `total` jobs tagged, `latest_found_at`. |
 | `admin_set_platform_enabled` | `p_connector`, `p_enabled`, `p_terms_confirmed` | Switches every board of one platform on or off. Switching on needs `p_terms_confirmed = true`, records the admin's terms check on each board it turns on, and skips (and reports) restricted or misconfigured boards. Returns `{connector, enabled, changed, already, skipped[]}`. |
 | `admin_upsert_source` | `p_source` `{id?}` or `{key, name, connector, config, website?, attribution?, notes?, terms_status?}` | Create (disabled) or update a source. Employer connectors need config `board_token` / `company` / `organization` / `company_id`. |
 | `admin_upsert_role_family` | `p_family` `{id?, name, job_titles[], match_terms[], search_terms[], enabled, sort_order}` | Create/update a role family. |
@@ -113,6 +116,15 @@ The Lovable admin uses only the operations above. Its People tab calls `admin_li
 `discovery_run_sources`, and the `trigger-discovery` Edge Function. Migration
 `20261215000400_employer_boards_and_source_research.sql` is data only: 42 employer boards (disabled,
 terms unverified) and research notes on catalogue sources. Migration `20261216000200_greenhouse_employer_boards.sql` is data only: 98 more Greenhouse boards (off, unverified). Migration `20261216000400_platform_switch.sql` adds `admin_set_platform_enabled` (Admin → Sources → Platforms).
+
+**Priority employers** (`20261216000500_priority_employers.sql`): table `priority_employers` (admins read it; writes only
+through the functions above), `jobs.priority_employer_id` (set by a trigger when the job's company, normalised by
+`normalise_employer_name()`, is one of an enabled employer's names; never in `fellow_jobs`), service-role functions
+`ingest_record_priority_results(p_run_id, p_results)` (per-employer search results; `operational` only after a real search
+returned that employer's adverts) and `ingest_api_usage(p_provider)` (calls in the last 1/7/30 days from
+`discovery_run_sources.counts.api_calls`), and settings `adzuna_calls_per_run|day|week|month`. Discovery searches each
+enabled employer on Adzuna with the documented `company` parameter and keeps only adverts whose company verifies; Reed
+(when `REED_API_KEY` is set) by keyword with the same company check. Seeded: the 13 client-prioritised employers.
 
 ## Edge Functions (signed-in admin; send the user's access token)
 

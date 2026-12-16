@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import time
+from collections import Counter
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -23,6 +25,8 @@ class Http:
             headers={"User-Agent": USER_AGENT, "Accept": "application/json, application/xml;q=0.9, */*;q=0.8"},
         )
         self._last_call: dict[str, float] = {}
+        # Every request sent, by host (retries included), so API call limits can be respected.
+        self.request_counts: Counter[str] = Counter()
 
     def pace(self, key: str, min_interval: float) -> None:
         """Wait so calls sharing `key` are at least `min_interval` seconds apart."""
@@ -39,6 +43,7 @@ class Http:
             auth: tuple[str, str] | None = None, retries: int = 2) -> httpx.Response:
         delay = 2.0
         for attempt in range(retries + 1):
+            self.request_counts[urlsplit(url).hostname or ""] += 1
             try:
                 resp = self.client.get(url, params=params, headers=headers, auth=auth)
             except httpx.TransportError as exc:

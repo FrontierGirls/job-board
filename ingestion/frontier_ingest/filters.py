@@ -43,6 +43,10 @@ class Settings:
     link_check_enabled: bool = True
     link_recheck_days: int = 3
     max_jobs_per_source: int = 500
+    adzuna_calls_per_run: int = 60
+    adzuna_calls_per_day: int = 250
+    adzuna_calls_per_week: int = 1000
+    adzuna_calls_per_month: int = 2500
     target_regions: tuple[str, ...] = DEFAULT_TARGET_REGIONS
     opportunity_types: tuple[str, ...] = ALL_OPPORTUNITY_TYPES
 

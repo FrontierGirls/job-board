@@ -13,7 +13,7 @@ export const FELLOW_COLUMNS =
 /** Fellow board query: public columns plus the relevance rank (an order, not a score). */
 export const FELLOW_BOARD_COLUMNS = `${FELLOW_COLUMNS}, relevance_rank`;
 
-export const ADMIN_COLUMNS = `${FELLOW_COLUMNS.replace(", source_attribution", "")}, attribution, status, review_flags, fit_score, verification_status, link_status, uk_eligibility, first_seen_at, is_manual, closed_reason, source:sources(name)`;
+export const ADMIN_COLUMNS = `${FELLOW_COLUMNS.replace(", source_attribution", "")}, attribution, status, review_flags, fit_score, verification_status, link_status, uk_eligibility, first_seen_at, is_manual, closed_reason, priority_employer_id, source:sources(name), priority_employer:priority_employers(name)`;
 
 export type FellowJob = FellowJobRow;
 
@@ -30,7 +30,8 @@ export type AdminJob = Omit<FellowJobRow, "source_attribution" | "relevance_rank
     | "first_seen_at"
     | "is_manual"
     | "closed_reason"
-  > & { source: { name: string } | null };
+    | "priority_employer_id"
+  > & { source: { name: string } | null; priority_employer: { name: string } | null };
 
 /** A row shown on a card: Fellow rows, plus admin-only fields when the viewer is an admin. */
 export type BoardJob = Omit<FellowJob, "relevance_rank"> & {

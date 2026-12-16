@@ -15,8 +15,11 @@ from frontier_ingest.run import run_discovery
 
 
 class FakeDb:
-    def __init__(self, sources: list[dict[str, Any]]):
+    def __init__(self, sources: list[dict[str, Any]], priority: list[dict[str, Any]] | None = None,
+                 usage: dict[str, int] | None = None):
         self.sources = sources
+        self.priority = priority or []
+        self.usage = usage or {"day": 0, "week": 0, "month": 0}
         self.calls: list[tuple[str, dict]] = []
 
     def select(self, table: str, params: dict[str, str]):
@@ -29,6 +32,8 @@ class FakeDb:
             return self.sources
         if table == "jobs":
             return []
+        if table == "priority_employers":
+            return self.priority
         raise AssertionError(table)
 
     def rpc(self, fn: str, args: dict | None = None):
@@ -41,6 +46,8 @@ class FakeDb:
             return {"touched": 0, "missed": 0, "expired": 0}
         if fn == "ingest_expire_past_deadlines":
             return 0
+        if fn == "ingest_api_usage":
+            return self.usage
         return None
 
     def by_fn(self, fn: str):

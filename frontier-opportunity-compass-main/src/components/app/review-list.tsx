@@ -1,4 +1,4 @@
-import { ExternalLink, Flag } from "lucide-react";
+import { ExternalLink, Flag, Star } from "lucide-react";
 
 import { DeadlineBadge, Pill, statusStyle } from "@/components/app/job-ui";
 import { ModerationActions } from "@/components/app/moderation";
@@ -87,6 +87,15 @@ function ReviewRow({
               title="Internal match score (admins only)"
             >
               {job.fit_score}%
+            </span>
+          )}
+          {job.priority_employer && (
+            <span
+              className="inline-flex items-center gap-1 rounded-full bg-sunshine px-2 py-0.5 text-[11px] font-semibold text-ink"
+              title={`${job.priority_employer.name} is a client priority employer`}
+            >
+              <Star className="size-3 fill-ink" aria-hidden />
+              Priority Employer
             </span>
           )}
           {job.is_manual && <span className="text-xs text-muted-foreground">Added by hand</span>}

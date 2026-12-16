@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { Copy, Mail, MessageCircle, Plus, Search, SlidersHorizontal } from "lucide-react";
+import { Copy, Mail, MessageCircle, Plus, Search, SlidersHorizontal, Star } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -10,6 +10,7 @@ import { JobEditorDialog } from "@/components/app/job-editor";
 import { EmptyState, FilterBar, JobSheet } from "@/components/app/job-ui";
 import { ModerationActions } from "@/components/app/moderation";
 import { PeoplePanel } from "@/components/app/people";
+import { PriorityEmployersPanel } from "@/components/app/priority-employers";
 import { RequireAuth } from "@/components/app/require-auth";
 import { ReviewList } from "@/components/app/review-list";
 import { SettingsPanel } from "@/components/app/settings";
@@ -40,7 +41,7 @@ import { useRoleFamilies } from "@/lib/role-families";
 import { getSupabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 
-const TABS = ["review", "sources", "runs", "people", "settings", "weekly"] as const;
+const TABS = ["review", "employers", "sources", "runs", "people", "settings", "weekly"] as const;
 type AdminTab = (typeof TABS)[number];
 
 export const Route = createFileRoute("/admin")({
@@ -114,6 +115,7 @@ function AdminReview() {
     status: STATUS_LABELS.pending,
   });
   const [showFilters, setShowFilters] = useState(false);
+  const [priorityOnly, setPriorityOnly] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const tab: AdminTab = Route.useSearch().tab ?? "review";
@@ -126,8 +128,12 @@ function AdminReview() {
 
   const jobs = useMemo(() => jobsQuery.data ?? [], [jobsQuery.data]);
   const visible = useMemo(
-    () => rankBySearch(filterJobs(jobs, filters), filters.q),
-    [jobs, filters],
+    () =>
+      rankBySearch(
+        filterJobs(priorityOnly ? jobs.filter((j) => j.priority_employer_id) : jobs, filters),
+        filters.q,
+      ),
+    [jobs, filters, priorityOnly],
   );
   const families = useRoleFamilies();
   const options = useMemo(() => filterOptions(jobs, families.data ?? []), [jobs, families.data]);
@@ -142,7 +148,16 @@ function AdminReview() {
   const moreFilters = (["family", "location", "type", "workplace", "deadline"] as const).filter(
     (k) => filters[k] !== "All",
   ).length;
-  const filtersNarrowed = moreFilters > 0 || filters.q.trim() !== "";
+  const filtersNarrowed = moreFilters > 0 || filters.q.trim() !== "" || priorityOnly;
+  const priorityCount = useMemo(
+    () =>
+      jobs.filter(
+        (j) =>
+          j.priority_employer_id &&
+          (filters.status === "All" || STATUS_LABELS[j.status ?? "pending"] === filters.status),
+      ).length,
+    [jobs, filters.status],
+  );
 
   return (
     <div className="min-h-screen">
@@ -193,6 +208,9 @@ function AdminReview() {
                     {pending}
                   </span>
                 )}
+              </TabsTrigger>
+              <TabsTrigger value="employers" className="rounded-full">
+                Priority Employers
               </TabsTrigger>
               <TabsTrigger value="sources" className="rounded-full">
                 Sources
@@ -249,7 +267,23 @@ function AdminReview() {
                   );
                 })}
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="outline"
+                  aria-pressed={priorityOnly}
+                  onClick={() => setPriorityOnly((v) => !v)}
+                  className={cn(
+                    "h-9 rounded-full",
+                    priorityOnly && "border-ink bg-ink text-white hover:bg-ink/90 hover:text-white",
+                  )}
+                  title="Show only roles from the client's priority employers"
+                >
+                  <Star className={cn("size-4", priorityOnly && "fill-sunshine text-sunshine")} />
+                  Priority Only
+                  <span className={cn(priorityOnly ? "text-white/70" : "text-muted-foreground")}>
+                    {priorityCount}
+                  </span>
+                </Button>
                 <div className="relative flex-1 lg:w-72">
                   <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
                   <Input
@@ -317,7 +351,10 @@ function AdminReview() {
                     action={
                       <Button
                         className="rounded-full"
-                        onClick={() => setFilters({ ...EMPTY_FILTERS, status: filters.status })}
+                        onClick={() => {
+                          setFilters({ ...EMPTY_FILTERS, status: filters.status });
+                          setPriorityOnly(false);
+                        }}
                       >
                         Clear Filters
                       </Button>
@@ -339,6 +376,10 @@ function AdminReview() {
                 )}
               </div>
             )}
+          </TabsContent>
+
+          <TabsContent value="employers" className="mt-5">
+            <PriorityEmployersPanel />
           </TabsContent>
 
           <TabsContent value="sources" className="mt-5">

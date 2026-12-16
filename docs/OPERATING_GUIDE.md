@@ -18,6 +18,8 @@ You never need Supabase, GitHub or the code for these:
 | See run history and failures | Discovery Runs tab: per source, what was fetched, matched, new and why others were skipped |
 | Switch sources on/off, change settings | Sources tab: switch (asks you to confirm you checked the terms), Settings |
 | Add an employer job board | Sources → Add Employer Board: paste any job advert link from Greenhouse, Lever, Ashby or SmartRecruiters |
+| Priority employers (Meta, Deloitte, NatWest Group, PwC UK, SAP, Siemens and the others the client named) | **Priority Employers** tab: what each is searched with, last result, roles found, coverage (direct feed, aggregator, manual monitoring, permission needed). Add, edit, switch on/off. In Review, **Priority Only** shows just their roles; each has a **Priority Employer** badge. |
+| Adzuna API limits | Settings → Freshness and checks: calls per run (60), per day (250), week (1,000), month (2,500). Discovery stops before going over any of them. |
 | Sources needing attention | Sources → "Needs attention" (enabled sources whose last run failed, with a plain-English hint) |
 | Weekly email/WhatsApp text | Weekly Update Drafts tab (copy and send yourself) |
 | Invite Fellows or administrators | People tab → Invite: paste emails, choose Fellow or Administrator. Results show per address. |
@@ -92,6 +94,23 @@ SmartRecruiters: **Add an employer job board** with the board name from the adve
 
 Discovery rules (maximum role age 18 days, minimum 7 days before closing, etc.) and the **role families** (job titles
 and search phrases) are in **Settings**.
+
+## Priority employers
+
+Each discovery run first searches Adzuna for every switched-on priority employer by **company**, and only keeps adverts
+whose company name is one of that employer's names (legal endings such as Ltd or LLP are ignored). An agency advert that
+just mentions the employer is not kept. Kept roles go through the same rules as every other role (location,
+seniority, role category, freshness, duplicates) and arrive in Review with a **Priority Employer** badge. Most of these
+employers' adverts are operations, sales or engineering roles, so few will match the role categories. That is expected.
+
+- **Working** means a real search returned that employer's adverts. **Working, no current adverts** means the search worked
+  but found none. **Not tested yet** means it has not been searched since it was added or changed.
+- **Manual only** (Meta, Akamai, Snap): Adzuna has no listing under their name and their careers sites do not allow
+  automated collection. Set up a job alert on their careers site (mark Careers alert as **Set up**) and add good roles with
+  **Add Opportunity**; they get the badge automatically.
+- **PwC UK** has no adverts on Adzuna. It is searched on Reed only once a Reed API key is added.
+- **Visa** has an official SmartRecruiters board in Sources (off until you confirm its terms there).
+- Adzuna's names must match Adzuna exactly (e.g. "NatWest", "BT Group"). If Adzuna does not know a name, the card says so.
 
 ## People and access
 

@@ -1,0 +1,164 @@
+{
+ "results": [
+  {
+   "company": {
+    "__CLASS__": "Adzuna::API::Response::Company",
+    "display_name": "Deloitte"
+   },
+   "salary_min": 130000,
+   "redirect_url": "https://www.adzuna.co.uk/jobs/details/6001834600?utm_medium=api&utm_source=APP_ID",
+   "contract_type": "contract",
+   "category": {
+    "tag": "it-jobs",
+    "__CLASS__": "Adzuna::API::Response::Category",
+    "label": "IT Jobs"
+   },
+   "adref": "eyJhbGciOiJIUzI1NiJ9.eyJzIjoiTEtweFZWTDU4UkdvdV9TZDREbUgyZyIsImkiOiI2MDAxODM0NjAwIn0.pv30cP8hnJHaTya8r5UOYyT_Os5s3pERBmO8AitIg_4",
+   "longitude": -0.897391,
+   "title": "Agile Coach / SAFe Delivery Lead (Northampton / London)",
+   "contract_time": "full_time",
+   "salary_is_predicted": "0",
+   "__CLASS__": "Adzuna::API::Response::Job",
+   "description": "Agile Coach / SAFe Delivery Lead Start Date: ASAP Location: Northampton (2 days per week) and London (1 day per week) Contract: 6 months initial Rate: \u00a3500 - \u00a3600 Per Day Rate Via Rockford Payroll Level: Vice president level Role Overview We are seeking a senior Agile at Scale professional with strong experience coaching and implementing Agile in complex enterprise environments, ideally within banking. The successful candidate will have deep SAFe expertise, a proven track record of leading or s\u2026",
+   "id": "6001834600",
+   "created": "2026-12-13T00:22:52Z",
+   "latitude": 52.2369,
+   "salary_max": 156000,
+   "location": {
+    "display_name": "Northampton, Northamptonshire",
+    "__CLASS__": "Adzuna::API::Response::Location",
+    "area": [
+     "UK",
+     "East Midlands",
+     "Northamptonshire",
+     "Northampton"
+    ]
+   }
+  },
+  {
+   "id": "6000995772",
+   "redirect_url": "https://www.adzuna.co.uk/jobs/details/6000995772?utm_medium=api&utm_source=APP_ID",
+   "salary_min": 42671.33,
+   "company": {
+    "display_name": "Deloitte",
+    "__CLASS__": "Adzuna::API::Response::Company"
+   },
+   "description": "Stage de fin d\u2019\u00e9tudes (6 mois) \u00e0 pourvoir \u00e0 partir de septembre 2027 ou janvier 2028. Bas\u00e9 au c\u0153ur de la City \u00e0 Londres, dans un bureau neuf, moderne et accueillant, Constantin est le bureau r\u00e9gional de Deloitte France au UK. Il est sp\u00e9cialis\u00e9 dans l\u2019audit de filiales UK de groupes audit\u00e9s par Deloitte (essentiellement Deloitte France). Aujourd\u2019hui, le bureau londonien connait une forte croissance et compte plus de 160 professionnels. Dans ce contexte, nous recherchons pour le d\u00e9partement Audit\u2026",
+   "__CLASS__": "Adzuna::API::Response::Job",
+   "salary_is_predicted": "1",
+   "contract_time": "full_time",
+   "title": "Stagiaire Audit \u2013 Londres (UK) H/F",
+   "location": {
+    "__CLASS__": "Adzuna::API::Response::Location",
+    "area": [
+     "UK"
+    ],
+    "display_name": "UK"
+   },
+   "adref": "eyJhbGciOiJIUzI1NiJ9.eyJpIjoiNjAwMDk5NTc3MiIsInMiOiJMS3B4VlZMNThSR291X1NkNERtSDJnIn0.K8_7tm-LBnhQ63f2eQB2qnCVfSkDAYmu8qdcwT_3Glk",
+   "salary_max": 42671.33,
+   "category": {
+    "__CLASS__": "Adzuna::API::Response::Category",
+    "label": "Engineering Jobs",
+    "tag": "engineering-jobs"
+   },
+   "created": "2026-12-12T10:27:58Z"
+  },
+  {
+   "redirect_url": "https://www.adzuna.co.uk/jobs/details/6000993482?utm_medium=api&utm_source=APP_ID",
+   "id": "6000993482",
+   "company": {
+    "display_name": "Deloitte",
+    "__CLASS__": "Adzuna::API::Response::Company"
+   },
+   "description": "Poste disponible en septembre 2027 Constantin, bureau de Deloitte France au Royaume-Uni, r\u00e9unit plus de 160 professionnels au c\u0153ur de la City de Londres. Notre \u00e9quipe accompagne principalement les filiales britanniques de groupes audit\u00e9s par Deloitte France. Et vous, pr\u00eats \u00e0 dire ISayYes \u00e0 votre futur chez Deloitte ? Vos missions Vous participerez \u00e0 des missions d\u2019audit aupr\u00e8s de filiales britanniques de groupes cot\u00e9s, dont des soci\u00e9t\u00e9s du CAC 40, ainsi que d\u2019ETI et d\u2019entreprises familiales. Vo\u2026",
+   "salary_is_predicted": "1",
+   "__CLASS__": "Adzuna::API::Response::Job",
+   "salary_min": 35837.21,
+   "title": "Junior Analyst Audit (Londres \u2013 UK)",
+   "contract_time": "full_time",
+   "salary_max": 35837.21,
+   "category": {
+    "tag": "accounting-finance-jobs",
+    "__CLASS__": "Adzuna::API::Response::Category",
+    "label": "Accounting & Finance Jobs"
+   },
+   "created": "2026-12-12T10:26:34Z",
+   "adref": "eyJhbGciOiJIUzI1NiJ9.eyJpIjoiNjAwMDk5MzQ4MiIsInMiOiJMS3B4VlZMNThSR291X1NkNERtSDJnIn0.0UxEnuelW52zI27hbyuZFd9AMXz16_8VzqBDqI_svio",
+   "location": {
+    "__CLASS__": "Adzuna::API::Response::Location",
+    "area": [
+     "UK"
+    ],
+    "display_name": "UK"
+   }
+  },
+  {
+   "title": "2027 Tax & Legal Summer Internship Programme - NI",
+   "contract_time": "full_time",
+   "category": {
+    "label": "Accounting & Finance Jobs",
+    "__CLASS__": "Adzuna::API::Response::Category",
+    "tag": "accounting-finance-jobs"
+   },
+   "salary_max": 45080.95,
+   "created": "2026-12-11T10:23:36Z",
+   "adref": "eyJhbGciOiJIUzI1NiJ9.eyJpIjoiNTk5OTM0ODE0OCIsInMiOiJMS3B4VlZMNThSR291X1NkNERtSDJnIn0.0AyAO3zhSeDKccx0zUjuXliV1jgoXp9AUkSv0gTIkTg",
+   "location": {
+    "display_name": "Belfast, Northern Ireland",
+    "__CLASS__": "Adzuna::API::Response::Location",
+    "area": [
+     "UK",
+     "Northern Ireland",
+     "Belfast"
+    ]
+   },
+   "redirect_url": "https://www.adzuna.co.uk/jobs/details/5999348148?utm_medium=api&utm_source=APP_ID",
+   "id": "5999348148",
+   "contract_type": "contract",
+   "description": "Deloitte is the biggest professional services Firm in the world and making an impact is more than just what we do: it\u2019s why we\u2019re here. We\u2019re driven to create positive progress for our clients, community, people, and the planet. This sense of purpose inspires us to work to the highest standards, to tackle the challenges that matter. A summer at Deloitte is more than just an internship\u2014it\u2019s your gateway to the world of business and to Deloitte Ireland\u2019s award-winning graduate programme - Future \u2026",
+   "company": {
+    "__CLASS__": "Adzuna::API::Response::Company",
+    "display_name": "Deloitte"
+   },
+   "salary_is_predicted": "1",
+   "__CLASS__": "Adzuna::API::Response::Job",
+   "salary_min": 45080.95
+  },
+  {
+   "salary_max": 42335.99,
+   "category": {
+    "label": "Accounting & Finance Jobs",
+    "__CLASS__": "Adzuna::API::Response::Category",
+    "tag": "accounting-finance-jobs"
+   },
+   "created": "2026-12-11T10:12:38Z",
+   "location": {
+    "__CLASS__": "Adzuna::API::Response::Location",
+    "area": [
+     "UK",
+     "Northern Ireland",
+     "Belfast"
+    ],
+    "display_name": "Belfast, Northern Ireland"
+   },
+   "adref": "eyJhbGciOiJIUzI1NiJ9.eyJzIjoiTEtweFZWTDU4UkdvdV9TZDREbUgyZyIsImkiOiI1OTk5MzI3MjcwIn0.e1okR4zz7vr6x7gBEqhW8z4pXl3G3KmAf2WdH7omg0g",
+   "title": "2027 Audit & Assurance Summer Internship Programme - NI",
+   "contract_time": "full_time",
+   "company": {
+    "display_name": "Deloitte",
+    "__CLASS__": "Adzuna::API::Response::Company"
+   },
+   "description": "Deloitte is the biggest professional services Firm in the world and making an impact is more than just what we do: it\u2019s why we\u2019re here. We\u2019re driven to create positive progress for our clients, community, people, and the planet. This sense of purpose inspires us to work to the highest standards, to tackle the challenges that matter. A summer at Deloitte is more than just an internship\u2014it\u2019s your gateway to the world of business and to Deloitte Ireland\u2019s award-winning graduate programme - Future \u2026",
+   "__CLASS__": "Adzuna::API::Response::Job",
+   "salary_is_predicted": "1",
+   "salary_min": 42335.99,
+   "id": "5999327270",
+   "redirect_url": "https://www.adzuna.co.uk/jobs/details/5999327270?utm_medium=api&utm_source=APP_ID",
+   "contract_type": "contract"
+  }
+ ],
+ "count": 5,
+ "mean": 76805.65,
+ "__CLASS__": "Adzuna::API::Response::JobSearchResults"
+}

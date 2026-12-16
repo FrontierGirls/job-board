@@ -83,6 +83,7 @@ export type JobRow = {
   missed_runs: number;
   closed_reason: string | null;
   closed_at: Timestamp | null;
+  priority_employer_id: string | null;
   published_at: Timestamp | null;
   reviewed_at: Timestamp | null;
   reviewed_by: string | null;
@@ -236,6 +237,40 @@ export type RoleFamilyRow = {
   updated_at: Timestamp;
 };
 
+export type PriorityEmployerRow = {
+  id: string;
+  name: string;
+  aliases: string[];
+  match_keys: string[];
+  careers_url: string | null;
+  methods: string[];
+  adzuna_company: string | null;
+  reed_keywords: string | null;
+  direct_status: "available" | "permission_required" | "not_available" | "unknown";
+  direct_source_id: string | null;
+  alert_status: "required" | "set_up" | "not_needed";
+  enabled: boolean;
+  integration_status:
+    "untested" | "operational" | "no_results" | "failing" | "not_configured" | "budget_limited";
+  notes: string | null;
+  last_checked_at: Timestamp | null;
+  last_success_at: Timestamp | null;
+  last_result: Json;
+  last_found: number | null;
+  last_matched: number | null;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+  updated_by: string | null;
+};
+
+export type PriorityCoverageRow = {
+  employer_id: string;
+  pending: number;
+  published: number;
+  total: number;
+  latest_found_at: Timestamp | null;
+};
+
 export type SettingRow = {
   key: string;
   value: Json;
@@ -288,6 +323,13 @@ export type Database = {
             referencedRelation: "discovery_runs";
             referencedColumns: ["id"];
           },
+          {
+            foreignKeyName: "jobs_priority_employer_id_fkey";
+            columns: ["priority_employer_id"];
+            isOneToOne: false;
+            referencedRelation: "priority_employers";
+            referencedColumns: ["id"];
+          },
         ]
       >;
       job_events: ReadOnlyTable<
@@ -310,6 +352,7 @@ export type Database = {
         ]
       >;
       profiles: ReadOnlyTable<ProfileRow>;
+      priority_employers: ReadOnlyTable<PriorityEmployerRow>;
       sources: ReadOnlyTable<
         SourceRow,
         [
@@ -389,6 +432,12 @@ export type Database = {
         Args: { p_source_id: string; p_enabled: boolean; p_terms_confirmed?: boolean };
         Returns: SourceRow;
       };
+      admin_upsert_priority_employer: { Args: { p_employer: Json }; Returns: PriorityEmployerRow };
+      admin_set_priority_employer_enabled: {
+        Args: { p_id: string; p_enabled: boolean };
+        Returns: PriorityEmployerRow;
+      };
+      admin_priority_coverage: { Args: never; Returns: PriorityCoverageRow[] };
       admin_set_platform_enabled: {
         Args: { p_connector: string; p_enabled: boolean; p_terms_confirmed?: boolean };
         Returns: Json;

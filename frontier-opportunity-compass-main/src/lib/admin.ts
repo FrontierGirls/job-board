@@ -386,6 +386,10 @@ export const SETTING_LABELS: Record<string, string> = {
   link_check_enabled: "Check application links",
   link_recheck_days: "Re-check live links every (days)",
   max_jobs_per_source: "Maximum listings read per source per run",
+  adzuna_calls_per_run: "Adzuna calls per discovery run",
+  adzuna_calls_per_day: "Adzuna daily call limit",
+  adzuna_calls_per_week: "Adzuna weekly call limit",
+  adzuna_calls_per_month: "Adzuna monthly call limit",
   target_regions: "Geographical eligibility",
   opportunity_types: "Supported opportunity types",
 };
@@ -397,6 +401,10 @@ export const SETTING_RANGES: Record<string, [number, number]> = {
   missing_runs_before_expiry: [1, 10],
   link_recheck_days: [1, 30],
   max_jobs_per_source: [10, 5000],
+  adzuna_calls_per_run: [0, 250],
+  adzuna_calls_per_day: [0, 1000000],
+  adzuna_calls_per_week: [0, 1000000],
+  adzuna_calls_per_month: [0, 1000000],
 };
 
 /** Selectable regions. "Outside the UK" is deliberately not offered (the database rejects it). */
