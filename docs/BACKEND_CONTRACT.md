@@ -122,6 +122,7 @@ terms unverified) and research notes on catalogue sources. Migration `2026121600
 |---|---|---|
 | `trigger-discovery` | `{}` | `202 { run }`; `403` not admin; `409` already running; `502`/`500` GitHub not reachable/configured (run is marked failed with the reason). |
 | `delete-user` | `{ user_id }` | Admin only. Permanently deletes the account and email from Auth (profile and application marks cascade; job history keeps the event with the actor cleared). Refuses yourself (400) and anyone whose access is still on (409): turn access off first. `{ deleted: { id, email } }`. |
+| `create-access-link` | `{ type: 'invite', email, role?: 'fellow' \| 'admin', full_name? }` or `{ type: 'recovery', user_id }` | Admin only (checked with `is_admin()` in the function). Returns `{ type, email, link }`: a one-time link to `SITE_URL/auth/confirm?token_hash=…&type=…&next=/set-password`, made with Auth admin `generateLink`. Sends no email. The page verifies the token in the browser, so link previews cannot use it up. Single use; expires after `auth.email.otp_expiry` (24 h); a new link for the same person replaces the old one. `invite` refuses people who have joined (409 `already_registered`); `recovery` refuses people whose access is off (409). Never logs the link or token: one audit log line (actor, target, type). |
 | `invite-users` | `{ emails: string[] \| string, role: 'fellow' \| 'admin', full_name?: string }` | `{ results: [{ email, status: 'invited' \| 'already_registered' \| 'invalid' \| 'error', message? }] }` (max 100 per call). |
 
 ## Status values

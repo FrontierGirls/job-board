@@ -95,7 +95,7 @@ and search phrases) are in **Settings**.
 
 ## People and access
 
-Access is invite-only. **People → Invite**: paste one email per line, choose Fellow or Administrator, send.
+Access is invite-only. **People → Invite**: paste one email per line, choose Fellow or Administrator, then either **Send Email Invitations** (needs email/SMTP set up) or, for one person, **Create Invitation Link**: copy the one-time link and send it to them privately (direct message or your own email). Links work once and expire after 24 hours.
 Fellows set a password from the email and can then browse, search, filter and open roles, and apply on the employer's
 site. **Turn off access** removes someone immediately; **Restore access** undoes it. Forgotten passwords: "Forgotten
 your password?" on the sign-in page. The platform stores only email, optional name and role (no CVs or programme data).
@@ -107,7 +107,8 @@ your password?" on the sign-in page. The platform stores only email, optional na
 | Run *Failed* / *Partial failure* | Read the error on Discovery runs. Usually an expired API key or a source being down. Run again later; re-running never duplicates jobs or undoes decisions. |
 | "GitHub is not configured" / run will not start | Use GitHub → Actions → *Job discovery* → Run workflow; ask the technical owner to renew the GitHub token. |
 | Nothing new in the queue | Check at least one source is enabled and the latest run completed. Quiet weeks happen. |
-| Invitation email not received | Check spam; re-invite; ask the technical owner to check the email (SMTP) settings. |
+| Invitation email not received | Check spam, or use **New Invitation Link** next to their name and send them the link privately. Ask the technical owner to check the email (SMTP) settings. |
+| A Fellow cannot sign in or forgot their password | People → **Password Reset Link** next to their name → **Create link** → **Copy**, and send it to them privately. It works once, for 24 hours; their old password stops working when they set a new one. |
 | A Fellow reports a dead link | Open the job in Admin → Unpublish / archive. |
 
 Technical details, deployment and recovery: `docs/SETUP.md`. Developer notes: `docs/DEVELOPER_GUIDE.md`.

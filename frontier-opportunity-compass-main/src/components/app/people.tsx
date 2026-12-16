@@ -1,5 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { MailPlus, Search, ShieldCheck, ShieldOff, Trash2, UserCheck, UserX } from "lucide-react";
+import {
+  Copy,
+  KeyRound,
+  Link2,
+  MailPlus,
+  Search,
+  ShieldCheck,
+  ShieldOff,
+  Trash2,
+  UserCheck,
+  UserX,
+} from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -68,6 +79,7 @@ export function PeoplePanel() {
   const [filter, setFilter] = useState<Filter>("Everyone");
   const [change, setChange] = useState<Change | null>(null);
   const [deleting, setDeleting] = useState<PersonRow | null>(null);
+  const [linkFor, setLinkFor] = useState<PersonRow | null>(null);
 
   const all = useMemo(() => people.data ?? [], [people.data]);
   const visible = useMemo(() => {
@@ -226,6 +238,21 @@ export function PeoplePanel() {
                     )}
                     {p.status === "active" ? "Turn Off Access" : "Restore Access"}
                   </Button>
+                  {p.status === "active" && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="rounded-full"
+                      onClick={() => setLinkFor(p)}
+                    >
+                      {p.invitation === "joined" ? (
+                        <KeyRound className="size-4" />
+                      ) : (
+                        <Link2 className="size-4" />
+                      )}
+                      {p.invitation === "joined" ? "Password Reset Link" : "New Invitation Link"}
+                    </Button>
+                  )}
                   {p.status === "disabled" && (
                     <Button
                       size="sm"
@@ -246,6 +273,7 @@ export function PeoplePanel() {
 
       {change && <ConfirmChange change={change} onClose={() => setChange(null)} />}
       {deleting && <ConfirmDelete person={deleting} onClose={() => setDeleting(null)} />}
+      {linkFor && <PersonLinkDialog person={linkFor} onClose={() => setLinkFor(null)} />}
     </>
   );
 }
@@ -436,7 +464,29 @@ function InviteCard() {
     onError: (err) => setProblem(errorMessage(err)),
   });
 
+  const [link, setLink] = useState<AccessLink | null>(null);
+  const createLink = useMutation({
+    mutationFn: () =>
+      createAccessLink({ type: "invite", email: list[0] ?? "", role, full_name: name.trim() }),
+    onSuccess: (r) => {
+      setLink(r);
+      setEmails("");
+      setName("");
+      queryClient.invalidateQueries({ queryKey: ["admin", "people"] });
+    },
+    onError: (err) => setProblem(errorMessage(err)),
+  });
+
+  const submitLink = () => {
+    setResults([]);
+    setLink(null);
+    if (list.length !== 1) return setProblem("Enter one email address to create a link.");
+    setProblem(null);
+    createLink.mutate();
+  };
+
   const submit = () => {
+    setLink(null);
     setResults([]);
     if (list.length === 0) return setProblem("Add at least one email address.");
     if (list.length > MAX_INVITES_PER_CALL)
@@ -454,8 +504,10 @@ function InviteCard() {
         Invite Fellows or administrators
       </h2>
       <p className="mt-1 mb-4 text-sm text-muted-foreground">
-        Each person gets an email with a link to set their password. Invitations are sent by
-        Supabase: configure custom email (SMTP) before inviting a whole cohort.
+        Two ways to invite. <strong>Send Email Invitations</strong> emails each person a link to set
+        their password; this needs custom email (SMTP) set up before inviting a cohort.{" "}
+        <strong>Create Invitation Link</strong> sends nothing: you copy a one-time link for one
+        person and share it with them privately.
       </p>
       <div className="grid gap-3 md:grid-cols-[2fr_1fr]">
         <div className="space-y-1">
@@ -514,14 +566,31 @@ function InviteCard() {
           {problem}
         </p>
       )}
-      <Button
-        className="mt-4 rounded-full bg-spring text-ink hover:bg-spring/80"
-        disabled={invite.isPending}
-        onClick={submit}
-      >
-        <MailPlus className="size-4" />
-        {invite.isPending ? "Sending…" : "Send Invitations"}
-      </Button>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Button
+          className="rounded-full bg-spring text-ink hover:bg-spring/80"
+          disabled={invite.isPending || createLink.isPending}
+          onClick={submit}
+        >
+          <MailPlus className="size-4" />
+          {invite.isPending ? "Sending…" : "Send Email Invitations"}
+        </Button>
+        <Button
+          variant="outline"
+          className="rounded-full"
+          disabled={invite.isPending || createLink.isPending || list.length > 1}
+          onClick={submitLink}
+        >
+          <Link2 className="size-4" />
+          {createLink.isPending ? "Creating…" : "Create Invitation Link"}
+        </Button>
+      </div>
+      {list.length > 1 && (
+        <p className="mt-2 text-xs text-muted-foreground">
+          Invitation links are made one person at a time.
+        </p>
+      )}
+      {link && <LinkResult link={link} onDone={() => setLink(null)} />}
       <div aria-live="polite">
         {results.length > 0 && (
           <ul className="mt-4 divide-y rounded-xl border text-sm">
@@ -546,5 +615,133 @@ function InviteCard() {
         )}
       </div>
     </section>
+  );
+}
+
+type AccessLink = { type: "invite" | "recovery"; email: string; link: string };
+
+/**
+ * create-access-link Edge Function (admins only, checked on the server): a one-time link to the
+ * app's /auth/confirm page that leads to Choose a password. No email is sent. The link is only kept
+ * in memory here, never stored or logged.
+ */
+async function createAccessLink(
+  body:
+    | { type: "invite"; email: string; role?: "fellow" | "admin"; full_name?: string }
+    | { type: "recovery"; user_id: string },
+): Promise<AccessLink> {
+  const { data, error } = await getSupabase().functions.invoke("create-access-link", {
+    method: "POST",
+    body,
+  });
+  if (error) throw new Error(await functionErrorMessage(error));
+  return data as AccessLink;
+}
+
+function LinkResult({ link, onDone }: { link: AccessLink; onDone: () => void }) {
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(link.link);
+      toast.success("Link copied. Share it only with " + link.email + ".");
+    } catch {
+      toast.error("Could not copy. Select the link and copy it yourself.");
+    }
+  };
+  const what = link.type === "invite" ? "Invitation link" : "Password reset link";
+  return (
+    <div
+      role="status"
+      className="mt-4 space-y-3 rounded-xl border border-spring bg-spring/15 p-4 text-sm"
+    >
+      <p>
+        <strong>{what}</strong> for <strong>{link.email}</strong>
+      </p>
+      <div className="flex gap-2">
+        <Input
+          readOnly
+          value={link.link}
+          aria-label={what}
+          onFocus={(e) => e.currentTarget.select()}
+          className="font-mono text-xs"
+        />
+        <Button className="shrink-0 rounded-full bg-ink text-white hover:bg-ink/90" onClick={copy}>
+          <Copy className="size-4" />
+          Copy
+        </Button>
+      </div>
+      <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
+        <li>
+          Send it privately to {link.email} only (a direct message or your own email). Anyone with
+          the link can use it.
+        </li>
+        <li>
+          It works once and expires after 24 hours. Creating another link for them replaces this
+          one.
+        </li>
+        <li>
+          {link.type === "invite"
+            ? "Opening it lets them choose a password and go straight to the job board."
+            : "Opening it lets them choose a new password; their old password stops working."}
+        </li>
+      </ul>
+      <Button variant="ghost" size="sm" className="rounded-full" onClick={onDone}>
+        Done, hide the link
+      </Button>
+    </div>
+  );
+}
+
+/** Row action: a fresh invitation link (not joined yet) or a password reset link (joined). */
+function PersonLinkDialog({ person, onClose }: { person: PersonRow; onClose: () => void }) {
+  const queryClient = useQueryClient();
+  const joined = person.invitation === "joined";
+  const who = person.full_name || person.email;
+  const [link, setLink] = useState<AccessLink | null>(null);
+  const mutation = useMutation({
+    mutationFn: () =>
+      joined
+        ? createAccessLink({ type: "recovery", user_id: person.id })
+        : createAccessLink({ type: "invite", email: person.email }),
+    onSuccess: (r) => {
+      setLink(r);
+      queryClient.invalidateQueries({ queryKey: ["admin", "people"] });
+    },
+    onError: (err) => toast.error(errorMessage(err), { duration: 10000 }),
+  });
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle className="font-display">
+            {joined ? "Create a password reset link?" : "Create a new invitation link?"}
+          </DialogTitle>
+          <DialogDescription>
+            For <strong>{who}</strong>
+            {person.full_name ? ` (${person.email})` : ""}.{" "}
+            {joined
+              ? "Use this when they cannot sign in. The link lets them choose a new password. No email is sent."
+              : "Use this when their invitation has expired or did not arrive. Any earlier link stops working. No email is sent."}
+          </DialogDescription>
+        </DialogHeader>
+        {link ? (
+          <LinkResult link={link} onDone={onClose} />
+        ) : (
+          <DialogFooter>
+            <Button variant="ghost" className="rounded-full" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button
+              className="rounded-full bg-spring text-ink hover:bg-spring/80"
+              disabled={mutation.isPending}
+              onClick={() => mutation.mutate()}
+            >
+              {joined ? <KeyRound className="size-4" /> : <Link2 className="size-4" />}
+              {mutation.isPending ? "Creating…" : "Create link"}
+            </Button>
+          </DialogFooter>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }

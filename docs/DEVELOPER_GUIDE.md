@@ -24,7 +24,8 @@ GitHub Actions (daily cron / manual / admin-triggered)
 web/ (Next.js 16 + Tailwind 4, Vercel) ── anon key + user session ──▶ same Supabase (Auth + PostgREST)
 supabase/functions/ (Deno Edge Functions)
   ├─ trigger-discovery: admin_request_discovery_run() then GitHub workflow_dispatch
-  └─ invite-users: Supabase Auth invites (invite-only onboarding)
+  ├─ invite-users: Supabase Auth invites by email (invite-only onboarding; needs SMTP for a cohort)
+  └─ create-access-link: one-time invitation / password reset links an admin copies and shares (no email)
 ```
 
 The **shared backend contract** (`docs/BACKEND_CONTRACT.md`) is the database API + Edge Functions. `web/` is a
@@ -37,7 +38,7 @@ or business rules. Do not put business rules in `web/`.
 |---|---|
 | `supabase/migrations/` | Schema, security, admin API, ingestion API, reference data (role families, source catalogue, settings). Append-only. |
 | `supabase/tests/` | Database tests in PGlite (in-process Postgres, no Docker): RLS, permissions, moderation, expiry. `npm test`. |
-| `supabase/functions/` | Edge Functions `trigger-discovery`, `invite-users`. |
+| `supabase/functions/` | Edge Functions `trigger-discovery`, `invite-users`, `create-access-link`, `delete-user`. |
 | `ingestion/frontier_ingest/` | Discovery engine. `run.py` orchestrates; `connectors/` per source; `classify.py` + `filters.py` apply the rules; `scoring.py` internal fit score; `links.py` link checks; `db.py` PostgREST client. |
 | `ingestion/tests/` | pytest with saved fixtures (no network). |
 | `web/src/app/` | `(auth)` sign-in pages, `(app)/jobs` Fellow board, `(app)/admin` admin portal, `auth/*` email-link handlers. |
@@ -70,7 +71,7 @@ npm run lint && npm run typecheck && npm run build
 # Supabase
 npx supabase link --project-ref <ref>
 npx supabase db push                                   # apply migrations
-npx supabase functions deploy trigger-discovery invite-users delete-user
+npx supabase functions deploy trigger-discovery invite-users delete-user create-access-link
 npx supabase gen types typescript --project-id <ref> --schema public > web/src/lib/backend/database.types.ts
 ```
 

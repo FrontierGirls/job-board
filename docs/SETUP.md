@@ -63,6 +63,7 @@ All later admins and Fellows are invited from the admin portal (People page).
 npx supabase functions deploy trigger-discovery
 npx supabase functions deploy invite-users
 npx supabase functions deploy delete-user
+npx supabase functions deploy create-access-link
 
 npx supabase secrets set \
   GITHUB_TOKEN=<fine-grained token> \

@@ -25,7 +25,7 @@ otp_expiry = 86400
 subject = "You're invited to Frontier Jobs"
 content_path = "./supabase/templates/invite.html"
 
-# All three functions authorise the caller inside the database (is_admin()), which
+# All four functions authorise the caller inside the database (is_admin()), which
 # works with legacy and new Supabase JWT signing keys, so the gateway check is off.
 [functions.trigger-discovery]
 verify_jwt = false
@@ -34,6 +34,9 @@ verify_jwt = false
 verify_jwt = false
 
 [functions.delete-user]
+verify_jwt = false
+
+[functions.create-access-link]
 verify_jwt = false
 
 # Production (hosted project). `npx supabase config push` applies these over the settings above.
