@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
 import { FullPageMessage, Redirect } from "@/components/app/require-auth";
+import { useAuth } from "@/lib/auth";
 import { safeNext } from "@/lib/errors";
 import { getSupabase } from "@/lib/supabase";
 
@@ -30,6 +31,7 @@ const OTP_TYPES = ["invite", "recovery", "email", "magiclink", "signup", "email_
 function AuthConfirmPage() {
   const { token_hash, type, next } = Route.useSearch();
   const [result, setResult] = useState<"pending" | "ok" | "failed">("pending");
+  const { ready, session } = useAuth();
 
   useEffect(() => {
     if (!token_hash || !type || !OTP_TYPES.includes(type)) {
@@ -41,7 +43,10 @@ function AuthConfirmPage() {
       .then(({ error }) => setResult(error ? "failed" : "ok"));
   }, [token_hash, type]);
 
-  if (result === "pending") return <FullPageMessage title="Confirming your link…" />;
+  // Wait until the app's auth state has the new session too; redirecting earlier sent invitees from
+  // /set-password (no session yet) to /login and on to the board without choosing a password.
+  if (result === "pending" || (result === "ok" && (!ready || !session)))
+    return <FullPageMessage title="Confirming your link…" />;
   if (result === "failed") return <Redirect to="/login" search={{ error: "link" }} />;
   if (type === "invite" || type === "recovery") return <Redirect to="/set-password" />;
   return <Redirect to={safeNext(next)} />;

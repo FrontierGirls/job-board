@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light only" />
+    <title>You're invited to Frontier Jobs</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <!--
+    Frontier Jobs invitation email (Supabase Auth "Invite user" template).
+    Brand: ink #0b0e0f, aqua #90ecfc, spring #74ffaf, sunshine #faec6a, bubblegum #ff8ffa, page #f7fbfc
+    (hex equivalents of the app's OKLCH tokens in frontier-opportunity-compass-main/src/styles.css).
+    The button goes to /auth/confirm with a token hash: the token is only used when the page runs in a
+    browser, so link scanners in mail systems cannot use up the invitation.
+  -->
+  <body style="margin:0;padding:0;background-color:#f7fbfc;">
+    <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#f7fbfc;">
+      You've been invited to Frontier Jobs, the hand-checked job board for Women into Frontier Tech Fellows.
+    </div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f7fbfc;">
+      <tr>
+        <td align="center" style="padding:32px 16px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;border-collapse:separate;">
+            <!-- Header: same wordmark and gradient stripe as the app -->
+            <tr>
+              <td style="background-color:#0b0e0f;border-radius:20px 20px 0 0;padding:28px 32px 24px 32px;">
+                <p style="margin:0;font-family:'Space Grotesk',Helvetica,Arial,sans-serif;font-size:24px;line-height:28px;font-weight:700;color:#ffffff;letter-spacing:-0.02em;">
+                  Frontier Jobs
+                </p>
+                <p style="margin:4px 0 0 0;font-family:'DM Sans',Helvetica,Arial,sans-serif;font-size:13px;line-height:18px;color:#c9d2d5;">
+                  Women into Frontier Tech Fellowship
+                </p>
+              </td>
+            </tr>
+            <tr>
+              <td style="height:5px;line-height:5px;font-size:0;background-color:#90ecfc;background-image:linear-gradient(110deg,#90ecfc,#74ffaf 40%,#faec6a 70%,#ff8ffa);">&nbsp;</td>
+            </tr>
+            <!-- Body -->
+            <tr>
+              <td style="background-color:#ffffff;border:1px solid #dce3e4;border-top:0;border-radius:0 0 20px 20px;padding:36px 32px 32px 32px;">
+                <p style="margin:0 0 16px 0;font-family:'Space Grotesk',Helvetica,Arial,sans-serif;font-size:26px;line-height:32px;font-weight:700;color:#0b0e0f;letter-spacing:-0.02em;">
+                  Hi {{ if .Data.full_name }}{{ .Data.full_name }}{{ else }}there{{ end }}, you've been invited to Frontier Jobs
+                </p>
+                <p style="margin:0 0 16px 0;font-family:'DM Sans',Helvetica,Arial,sans-serif;font-size:16px;line-height:26px;color:#0b0e0f;">
+                  The Women into Frontier Tech team has invited you to Frontier Jobs, our private job board for Fellows.
+                  Every week we look for entry- to mid-level roles in AI adoption, automation, digital transformation,
+                  data and consulting across London, North West England and remote UK, and every role is checked by
+                  our team before it appears.
+                </p>
+                <p style="margin:0 0 28px 0;font-family:'DM Sans',Helvetica,Arial,sans-serif;font-size:16px;line-height:26px;color:#0b0e0f;">
+                  Accept your invitation to set your password and start browsing.
+                </p>
+                <!-- Button (rounded ink pill, like the app's primary buttons) -->
+                <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                  <tr>
+                    <td align="center" bgcolor="#0b0e0f" style="border-radius:999px;">
+                      <a
+                        href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=invite&next=/set-password"
+                        target="_blank"
+                        style="display:inline-block;padding:14px 30px;font-family:'DM Sans',Helvetica,Arial,sans-serif;font-size:16px;line-height:20px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:999px;"
+                        >Accept invitation</a
+                      >
+                    </td>
+                  </tr>
+                </table>
+                <!-- What happens next -->
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:32px 0 0 0;background-color:#f7fbfc;border-radius:14px;">
+                  <tr>
+                    <td style="padding:18px 20px;">
+                      <p style="margin:0 0 8px 0;font-family:'Space Grotesk',Helvetica,Arial,sans-serif;font-size:15px;line-height:20px;font-weight:700;color:#0b0e0f;">
+                        What happens next
+                      </p>
+                      <p style="margin:0;font-family:'DM Sans',Helvetica,Arial,sans-serif;font-size:14px;line-height:22px;color:#535d62;">
+                        <span style="display:inline-block;width:8px;height:8px;border-radius:8px;background-color:#90ecfc;margin-right:8px;"></span>Choose a password for your account.<br />
+                        <span style="display:inline-block;width:8px;height:8px;border-radius:8px;background-color:#74ffaf;margin-right:8px;"></span>Browse and filter hand-checked roles.<br />
+                        <span style="display:inline-block;width:8px;height:8px;border-radius:8px;background-color:#faec6a;margin-right:8px;"></span>Apply on the employer's site and track your applications.
+                      </p>
+                    </td>
+                  </tr>
+                </table>
+                <p style="margin:28px 0 0 0;font-family:'DM Sans',Helvetica,Arial,sans-serif;font-size:13px;line-height:20px;color:#535d62;">
+                  This link can be used once and expires after 24 hours. If it has expired, ask the programme team
+                  and we'll send a new one. If the button doesn't work, copy this address into your browser:<br />
+                  <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=invite&next=/set-password" style="color:#0b0e0f;word-break:break-all;">{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&amp;type=invite&amp;next=/set-password</a>
+                </p>
+                <p style="margin:28px 0 0 0;font-family:'DM Sans',Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#0b0e0f;">
+                  See you on the board,<br />
+                  <strong>The Women into Frontier Tech team</strong>
+                </p>
+              </td>
+            </tr>
+            <!-- Footer -->
+            <tr>
+              <td style="padding:20px 32px 0 32px;">
+                <p style="margin:0;font-family:'DM Sans',Helvetica,Arial,sans-serif;font-size:12px;line-height:18px;color:#535d62;text-align:center;">
+                  You're receiving this because the Women into Frontier Tech team invited {{ .Email }} to Frontier Jobs.
+                  If you weren't expecting this invitation, you can ignore this email and no account will be activated.
+                </p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

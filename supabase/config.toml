@@ -17,6 +17,13 @@ additional_redirect_urls = ["http://localhost:3000/auth/callback", "http://local
 # Supabase CLI versions. The [auth] enable_signup = false above already blocks
 # self-registration.) Confirmation is not needed for invited users.
 enable_confirmations = false
+# Invitation and password links stay valid for 24 hours (the maximum).
+otp_expiry = 86400
+
+# Branded invitation email (Frontier colours and wordmark). Applies locally and, via `config push`, in production.
+[auth.email.template.invite]
+subject = "You're invited to Frontier Jobs"
+content_path = "./supabase/templates/invite.html"
 
 # All three functions authorise the caller inside the database (is_admin()), which
 # works with legacy and new Supabase JWT signing keys, so the gateway check is off.
