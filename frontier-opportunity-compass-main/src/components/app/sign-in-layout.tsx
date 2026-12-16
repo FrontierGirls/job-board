@@ -109,19 +109,18 @@ function Hero({ className }: { className?: string }) {
 
         <div className="mt-8 lg:mt-auto">
           <h2 className="max-w-[16ch] font-display text-[2rem] font-bold leading-[1.02] tracking-[-0.03em] sm:text-5xl xl:text-[4.25rem]">
-            Your next move in{" "}
+            The future of tech starts{" "}
             <span className="relative isolate inline-block whitespace-nowrap">
               <span
                 aria-hidden
                 className="absolute inset-x-[-0.1em] bottom-[-0.04em] -z-10 h-[0.22em] -rotate-1 rounded-full bg-bubblegum"
               />
-              frontier tech
+              with you.
             </span>
-            , <span className="whitespace-nowrap">hand‑picked.</span>
           </h2>
           <p className="mt-4 max-w-md text-sm leading-[1.7] text-white/75 sm:text-base">
-            Entry-to-mid-level roles in AI adoption, implementation, automation and digital
-            transformation, found for the Fellowship and checked by the team before they reach you.
+            Discover career opportunities across AI, technology and digital transformation, curated
+            exclusively for Women into Frontier Tech Fellows.
           </p>
         </div>
 
