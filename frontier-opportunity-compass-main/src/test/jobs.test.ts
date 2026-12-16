@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  FELLOW_SORT_OPTIONS,
+  companyTone,
+  monogram,
+  postedAgo,
   EMPTY_FILTERS,
   sortJobs,
+  type BoardJob,
   daysUntil,
   emailDraft,
   excerpt,
@@ -218,8 +223,27 @@ describe("sorting", () => {
   it("orders by relevance rank (1 = best) by default", () => {
     expect(sortJobs(rows, EMPTY_FILTERS.sort).map((j) => j.id)).toEqual(["b", "c", "a"]);
   });
-  it("orders by newest first: added to the board for Fellows", () => {
-    expect(sortJobs(rows, "Newest").map((j) => j.id)).toEqual(["a", "c", "b"]);
+  it("orders Fellows' Newest by the date the source posted the role, not when it was published", () => {
+    const fellow = [
+      {
+        ...base,
+        id: "old-post",
+        posted_at: "2026-11-20T00:00:00Z",
+        published_at: "2026-12-15T09:00:00Z",
+      },
+      {
+        ...base,
+        id: "new-post",
+        posted_at: "2026-12-12T00:00:00Z",
+        published_at: "2026-12-01T09:00:00Z",
+      },
+      { ...base, id: "no-date", posted_at: null, published_at: "2026-12-10T09:00:00Z" },
+    ];
+    expect(sortJobs(fellow, "Newest").map((j) => j.id)).toEqual([
+      "new-post",
+      "no-date",
+      "old-post",
+    ]);
   });
   it("orders admin rows by when they were added to the database", () => {
     const admin = [
@@ -310,5 +334,58 @@ describe("location filter options", () => {
     expect(matchesLocation({ region: "london", location: "Chester Road, London" }, "Chester")).toBe(
       false,
     );
+  });
+});
+
+describe("card helpers", () => {
+  const now = new Date("2026-12-16T15:00:00Z");
+  it("describes how long ago a role was posted", () => {
+    expect(postedAgo("2026-12-16T08:00:00Z", now)).toBe("Posted today");
+    expect(postedAgo("2026-12-15", now)).toBe("Posted yesterday");
+    expect(postedAgo("2026-12-11", now)).toBe("Posted 5 days ago");
+    expect(postedAgo("2026-11-30", now)).toBe("Posted 2 weeks ago");
+    expect(postedAgo("2026-09-01", now)).toMatch(/^Posted \d/);
+    expect(postedAgo(null, now)).toBe("Posting date not stated");
+  });
+  it("builds employer monograms and stable tones", () => {
+    expect(monogram("Bank of England")).toBe("BE");
+    expect(monogram("Ramp")).toBe("RA");
+    expect(monogram("PwC (UK)")).toBe("PW");
+    expect(monogram(null)).toBe("?");
+    expect(companyTone("Ramp")).toBe(companyTone("ramp"));
+  });
+});
+
+describe("Fellow sort options", () => {
+  const now = new Date("2026-12-16T12:00:00Z");
+  const role = (
+    id: string,
+    published_at: string,
+    posted_at: string | null,
+    deadline: string | null,
+  ) => ({ id, title: id, published_at, posted_at, deadline }) as unknown as BoardJob;
+  const jobs = [
+    role("a", "2026-12-10T09:00:00Z", "2026-12-15", "2027-01-20"),
+    role("b", "2026-12-16T09:00:00Z", "2026-11-20", null),
+    role("c", "2026-12-12T09:00:00Z", "2026-12-01", "2026-12-20"),
+  ];
+  const ids = (sort: string) =>
+    sortJobs(jobs, sort, now)
+      .map((j) => j.id)
+      .join("");
+  it("offers the five Fellow sorts", () => {
+    expect(FELLOW_SORT_OPTIONS).toEqual([
+      "Most relevant",
+      "Newly added",
+      "Recently posted",
+      "Closing soon",
+      "Closing latest",
+    ]);
+  });
+  it("orders by board date, posting date and closing date", () => {
+    expect(ids("Newly added")).toBe("bca");
+    expect(ids("Recently posted")).toBe("acb");
+    expect(ids("Closing soon")).toBe("cab");
+    expect(ids("Closing latest")).toBe("acb");
   });
 });

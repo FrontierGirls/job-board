@@ -1,4 +1,5 @@
 import {
+  Building2,
   BriefcaseBusiness,
   CalendarDays,
   CheckCircle2,
@@ -13,7 +14,7 @@ import {
   Search,
   ShieldCheck,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -36,10 +37,12 @@ import {
   EMPTY_FILTERS,
   FLAG_LABELS,
   OPPORTUNITY_LABELS,
+  SENIORITY_LABELS,
   SPONSORSHIP_LABELS,
   SORT_OPTIONS,
   STATUS_LABELS,
   UK_ELIGIBILITY_LABELS,
+  WORKPLACE_LABELS,
   daysUntil,
   eligibilitySummary,
   excerpt,
@@ -47,6 +50,9 @@ import {
   isExpiringSoon,
   label,
   locationLabel,
+  companyTone,
+  monogram,
+  postedAgo,
   type BoardJob,
   type FilterOptions,
   type Filters,
@@ -292,6 +298,37 @@ function FitPill({ score }: { score: number | null | undefined }) {
   );
 }
 
+/** Employer monogram tile in a stable brand colour (no logos are stored for employers). */
+export function CompanyTile({
+  company,
+  className,
+}: {
+  company: string | null | undefined;
+  className?: string;
+}) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "grid size-12 shrink-0 place-items-center rounded-2xl font-display text-base font-bold tracking-[-0.02em] text-ink shadow-[inset_0_0_0_1px_oklch(0_0_0/6%)]",
+        companyTone(company),
+        className,
+      )}
+    >
+      {monogram(company)}
+    </span>
+  );
+}
+
+function Fact({ icon: Icon, children }: { icon: typeof MapPin; children: ReactNode }) {
+  return (
+    <li className="inline-flex items-center gap-1.5 text-[0.8125rem] text-muted-foreground">
+      <Icon className="size-3.5 shrink-0" aria-hidden />
+      {children}
+    </li>
+  );
+}
+
 /**
  * One role. `admin` switches on internal fields (status, fit score, review flags), which are only
  * present on rows admins load from `jobs`; Fellow rows from `fellow_jobs` never contain them.
@@ -303,6 +340,7 @@ export function JobCard({
   actions,
   appliedAt,
   onApply,
+  corner,
 }: {
   job: BoardJob;
   admin: boolean;
@@ -312,18 +350,32 @@ export function JobCard({
   appliedAt?: string | undefined;
   /** Called when the Apply link is clicked (the link still opens in a new tab). */
   onApply?: (() => void) | undefined;
+  /** Top-right control, e.g. the Save bookmark. */
+  corner?: ReactNode;
 }) {
   const muted =
     admin && (job.status === "rejected" || job.status === "archived" || job.status === "expired");
   return (
     <article
       className={cn(
-        "group relative flex flex-col rounded-2xl border bg-card p-5 shadow-card transition hover:-translate-y-0.5 hover:border-ink focus-within:border-ink",
+        "group relative flex min-w-0 flex-col rounded-2xl border border-border/70 bg-card p-5 shadow-[0_1px_2px_oklch(0.16_0.005_230/4%)] transition-transform duration-500 ease-[var(--ease-spring)] hover:-translate-y-0.5 hover:border-ink/25 hover:shadow-lift sm:p-6",
         muted && "opacity-70",
       )}
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex flex-wrap gap-1.5">
+      <div className="flex items-start gap-3">
+        <CompanyTile company={job.company} className="size-11 rounded-xl text-sm" />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-medium text-ink">
+            {job.company ?? "Employer not stated"}
+          </p>
+          <p className="mt-0.5 text-xs text-muted-foreground">{postedAgo(job.posted_at)}</p>
+        </div>
+        {admin && <FitPill score={job.fit_score} />}
+        {corner}
+      </div>
+
+      {(admin || appliedAt) && (
+        <div className="mt-4 flex flex-wrap gap-1.5">
           {admin && job.status && (
             <Pill className={statusStyle[job.status]}>{STATUS_LABELS[job.status]}</Pill>
           )}
@@ -332,28 +384,31 @@ export function JobCard({
           )}
           {appliedAt && <AppliedPill appliedAt={appliedAt} />}
         </div>
-        {admin && <FitPill score={job.fit_score} />}
-      </div>
-      <h2 className="mt-3 text-lg font-semibold leading-snug">
+      )}
+
+      <h2 className="mt-4 font-display text-[1.2rem] font-medium leading-snug tracking-[-0.02em]">
         {/* The title button covers the card so the whole card is clickable and keyboard-accessible. */}
         <button
           type="button"
           onClick={onOpen}
-          className="text-left after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none"
+          className="text-left decoration-1 underline-offset-4 after:absolute after:inset-0 after:rounded-2xl group-hover:underline focus-visible:underline focus-visible:outline-none focus-visible:after:ring-[3px] focus-visible:after:ring-inset focus-visible:after:ring-ink"
         >
           {job.title}
         </button>
       </h2>
-      <p className="text-sm text-muted-foreground">{job.company ?? "Employer not stated"}</p>
-      <div className="mt-3 flex flex-wrap gap-1.5">
-        <Pill className="bg-aqua/50 text-ink">
-          <MapPin className="size-3" />
-          {locationLabel(job)}
-        </Pill>
-        {job.role_family && (
-          <Pill className="border border-bubblegum text-ink">{job.role_family}</Pill>
+
+      <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5" aria-label="Key facts">
+        <Fact icon={MapPin}>{locationLabel(job)}</Fact>
+        <Fact icon={BriefcaseBusiness}>{label(OPPORTUNITY_LABELS, job.opportunity_type)}</Fact>
+        {job.workplace_type && job.workplace_type !== "unknown" && (
+          <Fact icon={Building2}>{label(WORKPLACE_LABELS, job.workplace_type)}</Fact>
         )}
-      </div>
+        {job.seniority && job.seniority !== "unknown" && (
+          <Fact icon={GraduationCap}>{label(SENIORITY_LABELS, job.seniority)}</Fact>
+        )}
+        {job.salary && <Fact icon={PoundSterling}>{job.salary}</Fact>}
+      </ul>
+
       {admin && job.review_flags && job.review_flags.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-1.5">
           {job.review_flags.map((f) => (
@@ -364,43 +419,29 @@ export function JobCard({
           ))}
         </div>
       )}
-      <p className="mt-3 line-clamp-3 text-sm leading-relaxed">{excerpt(job.description)}</p>
-      <dl className="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-muted/60 p-3 text-sm">
-        <div>
-          <dt className="flex items-center gap-1 text-xs text-muted-foreground">
-            <PoundSterling className="size-3" />
-            Salary / Pay Scale
-          </dt>
-          <dd className="mt-1 font-medium">{job.salary ?? "Not stated"}</dd>
-        </div>
-        <div>
-          <dt className="flex items-center gap-1 text-xs text-muted-foreground">
-            <BriefcaseBusiness className="size-3" />
-            Job Type
-          </dt>
-          <dd className="mt-1 font-medium">{label(OPPORTUNITY_LABELS, job.opportunity_type)}</dd>
-        </div>
-        <div className="col-span-2">
-          <dt className="flex items-center gap-1 text-xs text-muted-foreground">
-            <GraduationCap className="size-3" />
-            Eligibility
-          </dt>
-          <dd className="mt-1 font-medium">{eligibilitySummary(job)}</dd>
-        </div>
-      </dl>
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-        <span className="inline-flex items-center gap-1">
-          <CalendarDays className="size-3" />
-          {job.posted_at ? `Posted ${formatDate(job.posted_at)}` : "Posting date not stated"}
-        </span>
-        <DeadlineBadge job={job} />
-      </div>
-      <div className="relative z-10 mt-auto flex flex-wrap items-center gap-2 border-t pt-4">
+
+      <p className="mb-5 mt-3 line-clamp-2 break-words text-sm leading-[1.7] text-muted-foreground">
+        {excerpt(job.description)}
+      </p>
+
+      <div className="relative z-10 mt-auto flex flex-wrap items-center gap-2 border-t border-border/60 pt-4">
+        {job.role_family && (
+          <span className="mr-auto inline-flex min-w-0 items-center gap-1.5 text-xs font-medium text-ink/70">
+            <span className="size-1.5 shrink-0 rounded-full bg-bubblegum" aria-hidden />
+            <span className="truncate">{job.role_family}</span>
+          </span>
+        )}
+        {(admin || job.deadline) && <DeadlineBadge job={job} />}
         {actions}
-        <Button asChild size="sm" className={cn("rounded-full", admin ? "ml-auto" : "w-full")}>
+        <Button
+          asChild
+          size="sm"
+          className="h-9 rounded-full px-4 transition-transform duration-300 ease-[var(--ease-spring)] hover:-translate-y-0.5 active:scale-[0.97]"
+        >
           <a href={job.apply_url} target="_blank" rel="noopener noreferrer" onClick={onApply}>
             Apply
-            <ExternalLink className="size-3.5" />
+            <span className="sr-only"> (opens the employer's site in a new tab)</span>
+            <ExternalLink className="size-3.5" aria-hidden />
           </a>
         </Button>
       </div>
@@ -423,9 +464,26 @@ export function JobSheet({
   appliedAt?: string | undefined;
   onApply?: (() => void) | undefined;
 }) {
+  // The panel opens from state, not a Radix trigger, so remember what had focus (the card's title)
+  // and put focus back there when it closes.
+  const returnTo = useRef<HTMLElement | null>(null);
+  const isOpen = !!job;
+  useEffect(() => {
+    if (isOpen && document.activeElement instanceof HTMLElement) {
+      returnTo.current = document.activeElement;
+    }
+  }, [isOpen]);
   return (
-    <Sheet open={!!job} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
+    <Sheet open={isOpen} onOpenChange={(o) => !o && onClose()}>
+      <SheetContent
+        className="w-full overflow-y-auto sm:max-w-lg"
+        onCloseAutoFocus={(e) => {
+          if (returnTo.current?.isConnected) {
+            e.preventDefault();
+            returnTo.current.focus();
+          }
+        }}
+      >
         {job && (
           <>
             <SheetHeader className="text-left">
@@ -437,7 +495,18 @@ export function JobSheet({
                 {appliedAt && <AppliedPill appliedAt={appliedAt} />}
                 <DeadlineBadge job={job} />
               </div>
-              <SheetTitle className="font-display text-2xl">{job.title}</SheetTitle>
+              <div className="mt-3 flex items-center gap-3">
+                <CompanyTile company={job.company} />
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold">
+                    {job.company ?? "Employer not stated"}
+                  </p>
+                  <p className="text-xs text-muted-foreground">{postedAgo(job.posted_at)}</p>
+                </div>
+              </div>
+              <SheetTitle className="font-display text-[1.75rem] leading-tight tracking-[-0.03em]">
+                {job.title}
+              </SheetTitle>
               <SheetDescription>
                 {[
                   job.company ?? "Employer not stated",
@@ -545,7 +614,7 @@ export function JobSheet({
               )}
               <div className="flex flex-wrap gap-2">
                 {actions}
-                <Button asChild className={cn("rounded-full", !admin && "w-full")}>
+                <Button asChild className={cn("rounded-full", !admin && "flex-1")}>
                   <a
                     href={job.apply_url}
                     target="_blank"
@@ -553,7 +622,8 @@ export function JobSheet({
                     onClick={onApply}
                   >
                     Apply
-                    <ExternalLink className="size-4" />
+                    <span className="sr-only"> (opens the employer's site in a new tab)</span>
+                    <ExternalLink className="size-4" aria-hidden />
                   </a>
                 </Button>
               </div>

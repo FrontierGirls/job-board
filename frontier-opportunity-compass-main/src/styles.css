@@ -127,8 +127,70 @@
   --color-bubblegum: var(--bubblegum);
   --color-sunshine: var(--sunshine);
   --color-ink: var(--ink);
-  --font-display: "Space Grotesk", sans-serif;
-  --font-sans: "DM Sans", sans-serif;
+  /* Frontier brand fonts (as on frontiertraining.co): Alpha Lyrae for headings, Inter for text. */
+  --font-display: "Alpha Lyrae", "Inter", ui-sans-serif, system-ui, sans-serif;
+  /* Alpha Lyrae has "glitch" contextual alternates; keep headings clean and readable. */
+  --font-display--font-feature-settings: "calt" 0, "liga" 0, "dlig" 0;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+}
+
+@theme inline {
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --shadow-lift:
+    0 1px 2px oklch(0.16 0.005 230 / 6%), 0 12px 32px -12px oklch(0.16 0.005 230 / 22%),
+    0 28px 64px -32px oklch(0.6 0.12 210 / 30%);
+  --shadow-float: 0 2px 4px oklch(0 0 0 / 18%), 0 18px 40px -16px oklch(0 0 0 / 55%);
+}
+
+/* Sign-in hero: layered brand-colour glows on ink, with film grain (SVG noise) for depth. */
+@utility bg-signin-hero {
+  background-color: var(--ink);
+  background-image:
+    radial-gradient(60% 50% at 88% 6%, oklch(0.89 0.09 210 / 60%), transparent 70%),
+    radial-gradient(45% 40% at 6% 92%, oklch(0.81 0.19 330 / 50%), transparent 70%),
+    radial-gradient(40% 35% at 72% 80%, oklch(0.91 0.17 155 / 38%), transparent 70%),
+    radial-gradient(35% 30% at 12% 12%, oklch(0.81 0.19 330 / 18%), transparent 70%);
+}
+@utility grain {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+@utility shadow-lift {
+  box-shadow: var(--shadow-lift);
+}
+@utility shadow-float {
+  box-shadow: var(--shadow-float);
+}
+
+@keyframes float-y {
+  0%,
+  100% {
+    transform: translateY(0) rotate(var(--tilt, 0deg));
+  }
+  50% {
+    transform: translateY(-10px) rotate(var(--tilt, 0deg));
+  }
+}
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@utility animate-float {
+  animation: float-y 7s ease-in-out infinite;
+}
+@utility animate-rise {
+  animation: rise-in 0.7s var(--ease-spring) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-float,
+  .animate-rise {
+    animation: none;
+  }
 }
 
 @utility bg-brand-gradient {
@@ -138,7 +200,21 @@
   box-shadow: var(--shadow-card);
 }
 
+/* Alpha Lyrae (SIL Open Font License 1.1, Fontfabric; see public/fonts/AlphaLyrae-OFL.md). It ships
+   one weight (Medium), so declare it for the whole range: the browser then never fakes a bold. */
+@font-face {
+  font-family: "Alpha Lyrae";
+  src: url("/fonts/AlphaLyrae-Medium.woff2") format("woff2");
+  font-weight: 400 800;
+  font-style: normal;
+  font-display: swap;
+}
+
 @layer base {
+  /* Keep focused or linked-to elements clear of the sticky header and tab bar. */
+  html {
+    scroll-padding-top: 8.5rem;
+  }
   * {
     border-color: var(--color-border);
   }
@@ -148,10 +224,14 @@
   h3,
   h4 {
     font-family: var(--font-display);
-    letter-spacing: -0.01em;
+    letter-spacing: -0.02em;
+    font-feature-settings: "calt" 0, "liga" 0, "dlig" 0;
   }
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
+    /* Inter's display optical size for large text, as on the Frontier site. */
+    font-optical-sizing: auto;
+    -webkit-font-smoothing: antialiased;
   }
 }

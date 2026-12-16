@@ -1,9 +1,19 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Archive, Check, Pencil, RotateCcw, X } from "lucide-react";
+import { Archive, Check, Pencil, RotateCcw, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { JobEditorDialog } from "@/components/app/job-editor";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -15,7 +25,7 @@ import {
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { errorMessage } from "@/lib/errors";
-import type { BoardJob } from "@/lib/jobs";
+import { isDeletable, type BoardJob } from "@/lib/jobs";
 import { getSupabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 
@@ -136,6 +146,75 @@ function NoteDialog({
   );
 }
 
+/**
+ * Confirms, then deletes closed roles from the admin portal via admin_delete_jobs. The rows stay in
+ * the database, so discovery never re-adds them and their review history is kept.
+ */
+export function DeleteJobsDialog({
+  jobs,
+  open,
+  onOpenChange,
+  onDeleted,
+}: {
+  jobs: BoardJob[];
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  onDeleted?: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const ids = jobs.filter(isDeletable).map((j) => j.id);
+  const one = ids.length === 1 ? jobs.find((j) => j.id === ids[0]) : null;
+  const mutation = useMutation({
+    mutationFn: async () => {
+      const { data, error } = await getSupabase().rpc("admin_delete_jobs", { p_job_ids: ids });
+      if (error) throw error;
+      return data as { deleted: number; skipped: number };
+    },
+    onSuccess: (r) => {
+      toast.success(
+        r.deleted === 1
+          ? "Role deleted from the portal."
+          : `${r.deleted} roles deleted from the portal.`,
+      );
+      queryClient.invalidateQueries({ queryKey: ["admin"] });
+      onOpenChange(false);
+      onDeleted?.();
+    },
+    onError: (err) => toast.error(errorMessage(err)),
+  });
+  return (
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle className="font-display">
+            {one ? "Delete this role?" : `Delete ${ids.length} roles?`}
+          </AlertDialogTitle>
+          <AlertDialogDescription>
+            {one ? `${one.title} · ${one.company ?? "Employer not stated"}. ` : ""}
+            {one ? "It disappears" : "They disappear"} from the admin portal to free up your lists.
+            {one ? " It stays" : " They stay"} in the database, so discovery will not add{" "}
+            {one ? "it" : "them"} again and the review history is kept. Fellows are not affected.
+            This cannot be undone from the portal.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel className="rounded-full">Cancel</AlertDialogCancel>
+          <AlertDialogAction
+            className="rounded-full bg-destructive text-white hover:bg-destructive/90"
+            disabled={mutation.isPending || ids.length === 0}
+            onClick={(ev) => {
+              ev.preventDefault();
+              mutation.mutate();
+            }}
+          >
+            {mutation.isPending ? "Deleting…" : one ? "Delete Role" : `Delete ${ids.length} Roles`}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
 /** Buttons shown on admin cards and in the detail drawer, depending on the role's status. */
 export function ModerationActions({
   job,
@@ -146,6 +225,7 @@ export function ModerationActions({
 }) {
   const [dialog, setDialog] = useState<Action | null>(null);
   const [editing, setEditing] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   // One click publishes: the administrator's Approve is the human check (client decision, 16 Dec).
   const approve = useModeration();
   const status = job.status;
@@ -197,6 +277,19 @@ export function ModerationActions({
           Restore
         </Button>
       )}
+      {isDeletable(job) && (
+        <Button
+          size={size}
+          variant="ghost"
+          className="rounded-full text-destructive hover:bg-destructive/10 hover:text-destructive focus-visible:ring-destructive/40 active:bg-destructive/15"
+          onClick={() => setDeleting(true)}
+          aria-label={`Delete ${job.title}`}
+        >
+          <Trash2 className="size-4" />
+          Delete
+        </Button>
+      )}
+      {deleting && <DeleteJobsDialog jobs={[job]} open onOpenChange={setDeleting} />}
       <Button
         size={size}
         variant="ghost"

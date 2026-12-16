@@ -1,6 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { Copy, Mail, MessageCircle, Plus, Search, SlidersHorizontal, Star } from "lucide-react";
+import {
+  Copy,
+  Mail,
+  MessageCircle,
+  Plus,
+  Search,
+  SlidersHorizontal,
+  Star,
+  Trash2,
+} from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -8,7 +17,7 @@ import { AppHeader } from "@/components/app/app-header";
 import { RunDiscoveryButton, RunsPanel } from "@/components/app/discovery";
 import { JobEditorDialog } from "@/components/app/job-editor";
 import { EmptyState, FilterBar, JobSheet } from "@/components/app/job-ui";
-import { ModerationActions } from "@/components/app/moderation";
+import { DeleteJobsDialog, ModerationActions } from "@/components/app/moderation";
 import { PeoplePanel } from "@/components/app/people";
 import { PriorityEmployersPanel } from "@/components/app/priority-employers";
 import { RequireAuth } from "@/components/app/require-auth";
@@ -28,6 +37,7 @@ import {
   STATUS_LABELS,
   emailDraft,
   filterJobs,
+  isDeletable,
   rankBySearch,
   sortJobs,
   filterOptions,
@@ -89,11 +99,16 @@ const STATUS_ORDER: Record<JobStatus, number> = {
 
 /** Admins read `jobs` directly (RLS allows admins only); writes go through admin_* functions. */
 async function fetchAdminJobs(): Promise<BoardJob[]> {
-  const { data, error } = await getSupabase()
-    .from("jobs")
-    .select(ADMIN_COLUMNS)
-    .order("first_seen_at", { ascending: false })
-    .limit(1000);
+  const query = (hideDeleted: boolean) => {
+    let q = getSupabase().from("jobs").select(ADMIN_COLUMNS);
+    // Roles an admin deleted from the portal stay in the database only (migration 0700).
+    if (hideDeleted) q = q.is("hidden_at", null);
+    return q.order("first_seen_at", { ascending: false }).limit(1000);
+  };
+  let { data, error } = await query(true);
+  // Before migration 0700 is applied the column does not exist (42703): load the list without the
+  // filter so the review queue keeps working whatever order the release happens in.
+  if (error?.code === "42703") ({ data, error } = await query(false));
   if (error) throw error;
   const rows = ((data ?? []) as unknown as AdminJob[]).map(fromAdminRow);
   return rows.sort(
@@ -117,6 +132,7 @@ function AdminReview() {
   });
   const [showFilters, setShowFilters] = useState(false);
   const [priorityOnly, setPriorityOnly] = useState(false);
+  const [bulkDelete, setBulkDelete] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const tab: AdminTab = Route.useSearch().tab ?? "review";
@@ -166,7 +182,11 @@ function AdminReview() {
   return (
     <div className="min-h-screen">
       <AppHeader current="admin" />
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="focus:outline-none mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8"
+      >
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h1 className="text-2xl font-bold sm:text-3xl">Admin</h1>
@@ -369,6 +389,25 @@ function AdminReview() {
               </div>
             ) : (
               <div className="mt-4">
+                {visible.length > 0 && visible.every(isDeletable) && (
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-dashed bg-card/60 px-4 py-2.5">
+                    <p className="text-sm text-muted-foreground">
+                      Clear these closed roles from your lists. They stay in the database.
+                    </p>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="rounded-full border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive active:bg-destructive/15"
+                      onClick={() => setBulkDelete(true)}
+                    >
+                      <Trash2 className="size-4" />
+                      Delete {visible.length === 1 ? "This Role" : `All ${visible.length}`}
+                    </Button>
+                  </div>
+                )}
+                {bulkDelete && (
+                  <DeleteJobsDialog jobs={visible} open onOpenChange={setBulkDelete} />
+                )}
                 <ReviewList
                   jobs={visible}
                   onOpen={setOpenId}

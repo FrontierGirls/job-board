@@ -1,8 +1,10 @@
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState, type FormEvent } from "react";
+import { ArrowRight } from "lucide-react";
+import { useState, type FormEvent, type ReactNode } from "react";
 
-import { AuthShell, FormMessage } from "@/components/app/auth-shell";
+import { FormMessage } from "@/components/app/auth-shell";
 import { Redirect } from "@/components/app/require-auth";
+import { SignInLayout } from "@/components/app/sign-in-layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/lib/auth";
@@ -56,30 +58,42 @@ function LoginPage() {
   };
 
   return (
-    <AuthShell
-      title="Sign in"
-      subtitle="Frontier Jobs is for invited Fellows and the programme team."
+    <SignInLayout
+      title="Welcome back."
+      subtitle="Sign in to see roles picked for the Women into Frontier Tech Fellowship."
+      footer={
+        <>
+          No account yet? Access is by invitation from the Frontier team. Check your inbox for your
+          invite.
+        </>
+      }
     >
-      <form onSubmit={onSubmit} className="space-y-4">
+      <form onSubmit={onSubmit} className="space-y-5">
         {error && <FormMessage tone="error">{error}</FormMessage>}
-        <div>
-          <label htmlFor="email" className="text-sm font-medium">
-            Email
-          </label>
+        <Field id="email" label="Email address">
           <Input
             id="email"
             type="email"
             autoComplete="email"
             required
+            placeholder="you@example.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="mt-1 h-10 rounded-full"
+            className={FIELD}
           />
-        </div>
-        <div>
-          <label htmlFor="password" className="text-sm font-medium">
-            Password
-          </label>
+        </Field>
+        <Field
+          id="password"
+          label="Password"
+          action={
+            <Link
+              to="/forgot-password"
+              className="-my-1.5 inline-flex min-h-7 items-center rounded px-1 text-xs font-medium text-ink underline decoration-ink/30 underline-offset-4 transition-[text-decoration-color] hover:decoration-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aqua focus-visible:ring-offset-2"
+            >
+              Forgotten your password?
+            </Link>
+          }
+        >
           <Input
             id="password"
             type="password"
@@ -87,28 +101,47 @@ function LoginPage() {
             required
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="mt-1 h-10 rounded-full"
+            className={FIELD}
           />
-        </div>
+        </Field>
         <Button
           type="submit"
           disabled={pending || !ready}
-          className="h-10 w-full rounded-full bg-spring text-ink hover:bg-spring/85"
+          className="group h-12 w-full rounded-xl bg-ink text-base font-semibold text-white shadow-lift transition-[transform,opacity] duration-300 ease-[var(--ease-spring)] hover:-translate-y-0.5 hover:bg-ink focus-visible:ring-2 focus-visible:ring-aqua focus-visible:ring-offset-2 active:translate-y-0 active:scale-[0.98] disabled:opacity-60"
         >
           {pending ? "Signing in…" : "Sign in"}
+          {!pending && (
+            <ArrowRight className="size-4 text-spring transition-transform duration-300 ease-[var(--ease-spring)] group-hover:translate-x-1" />
+          )}
         </Button>
-        <p className="text-center text-sm">
-          <Link
-            to="/forgot-password"
-            className="underline underline-offset-4 hover:text-muted-foreground"
-          >
-            Forgotten your password?
-          </Link>
-        </p>
-        <p className="text-center text-xs text-muted-foreground">
-          No account? Access is by invitation from the Frontier team.
-        </p>
       </form>
-    </AuthShell>
+    </SignInLayout>
+  );
+}
+
+const FIELD =
+  "mt-2 h-12 rounded-xl border-ink/15 bg-card px-4 text-base shadow-[0_1px_2px_oklch(0.16_0.005_230/5%)] placeholder:text-muted-foreground/60 focus-visible:border-ink focus-visible:ring-4 focus-visible:ring-aqua/40";
+
+function Field({
+  id,
+  label,
+  action,
+  children,
+}: {
+  id: string;
+  label: string;
+  action?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div>
+      <div className="flex items-baseline justify-between gap-3">
+        <label htmlFor={id} className="text-sm font-semibold text-ink">
+          {label}
+        </label>
+        {action}
+      </div>
+      {children}
+    </div>
   );
 }

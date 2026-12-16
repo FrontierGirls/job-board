@@ -340,6 +340,11 @@ export function filterOptions(jobs: BoardJob[], categories: string[] = []): Filt
   };
 }
 
+/** Closed roles an admin may delete from the portal (the database keeps them). */
+export const DELETABLE_STATUSES = ["rejected", "archived", "expired"] as const;
+export const isDeletable = (j: Pick<BoardJob, "status">) =>
+  j.status !== undefined && (DELETABLE_STATUSES as readonly string[]).includes(j.status);
+
 // ---------------------------------------------------------------- sorting
 
 export type SortOption =
@@ -351,9 +356,24 @@ export const SORT_OPTIONS: SortOption[] = [
   "Deadline: closing latest",
 ];
 
-/** When the role was added: to the database for admins (first_seen_at), to the board for Fellows. */
+/**
+ * Fellow board "Sort by". "Newly added" = most recently published to the board; "Recently posted" =
+ * the employer's or job board's posting date; the closing sorts match the admin deadline sorts.
+ */
+export const FELLOW_SORT_OPTIONS = [
+  "Most relevant",
+  "Newly added",
+  "Recently posted",
+  "Closing soon",
+  "Closing latest",
+] as const;
+
+/**
+ * "Newest": for admins, when the role was added to the database (first_seen_at); for Fellows, the
+ * date the employer or job board posted it (posted_at), falling back to when it was published.
+ */
 const addedAt = (j: BoardJob) =>
-  Date.parse(j.first_seen_at ?? j.published_at ?? j.posted_at ?? "") || 0;
+  Date.parse(j.first_seen_at ?? j.posted_at ?? j.published_at ?? "") || 0;
 
 /**
  * "Most relevant" uses the database's relevance_rank (1 = best) and otherwise keeps the given order
@@ -361,8 +381,21 @@ const addedAt = (j: BoardJob) =>
  * The deadline sorts put open closing dates first (soonest or latest), then past ones, then roles
  * with no closing date. Returns a new array.
  */
-export function sortJobs(jobs: BoardJob[], sort: string, now?: Date): BoardJob[] {
+export function sortJobs(jobs: BoardJob[], option: string, now?: Date): BoardJob[] {
+  // Fellow labels map onto the same orderings.
+  const sort =
+    option === "Recently posted"
+      ? "Newest"
+      : option === "Closing soon"
+        ? "Deadline: closing soonest"
+        : option === "Closing latest"
+          ? "Deadline: closing latest"
+          : option;
   const byDate = (a: BoardJob, b: BoardJob) => addedAt(b) - addedAt(a);
+  if (sort === "Newly added") {
+    const pub = (j: BoardJob) => Date.parse(j.published_at ?? "") || 0;
+    return [...jobs].sort((a, b) => pub(b) - pub(a) || byDate(a, b));
+  }
   if (sort === "Newest") return [...jobs].sort(byDate);
   if (sort === "Deadline: closing soonest" || sort === "Deadline: closing latest") {
     const dir = sort === "Deadline: closing soonest" ? 1 : -1;
@@ -468,4 +501,44 @@ export function whatsappDraft(jobs: FellowJob[]): string {
         `• *${j.title}* @ ${companyText(j)} (${locationLabel(j)}) — ${j.salary ?? "Salary not stated"} — ${deadlineText(j)}\n  ${j.apply_url}`,
     )
     .join("\n")}\n\nCheck eligibility before applying. Good luck! 💛`;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Card helpers (Fellow board)
+
+/** "Posted today", "Posted 3 days ago", "Posted 2 weeks ago"; older dates are shown in full. */
+export function postedAgo(value: string | null | undefined, now: Date = new Date()): string {
+  if (!value) return "Posting date not stated";
+  const t = Date.parse(value.length === 10 ? `${value}T12:00:00Z` : value);
+  if (Number.isNaN(t)) return "Posting date not stated";
+  const days = Math.floor(
+    (Date.parse(`${now.toISOString().slice(0, 10)}T00:00:00Z`) -
+      Date.parse(`${new Date(t).toISOString().slice(0, 10)}T00:00:00Z`)) /
+      86_400_000,
+  );
+  if (days <= 0) return "Posted today";
+  if (days === 1) return "Posted yesterday";
+  if (days < 14) return `Posted ${days} days ago`;
+  if (days < 35) return `Posted ${Math.floor(days / 7)} weeks ago`;
+  return `Posted ${formatDate(value)}`;
+}
+
+/** Up to two initials for an employer's monogram tile ("Bank of England" → "BE"). */
+export function monogram(company: string | null | undefined): string {
+  const words = (company ?? "")
+    .replace(/\(.*?\)/g, " ")
+    .split(/[\s&/,-]+/)
+    .filter(
+      (w) => /^[A-Za-z0-9]/.test(w) && !/^(of|the|and|for|ltd|limited|plc|llp|inc)$/i.test(w),
+    );
+  if (words.length === 0) return "?";
+  return (words.length === 1 ? words[0]!.slice(0, 2) : words[0]![0]! + words[1]![0]!).toUpperCase();
+}
+
+const TONES = ["bg-spring", "bg-aqua", "bg-sunshine", "bg-bubblegum"] as const;
+/** A stable brand colour per employer, so the same company always gets the same tile. */
+export function companyTone(company: string | null | undefined): (typeof TONES)[number] {
+  let h = 0;
+  for (const c of (company ?? "").toLowerCase()) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return TONES[h % TONES.length]!;
 }

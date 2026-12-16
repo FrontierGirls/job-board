@@ -22,6 +22,8 @@ interface AuthState {
   profile: Profile | null;
   isAdmin: boolean;
   signOut: () => Promise<void>;
+  /** Reload the signed-in user's profile (after they change their name). */
+  refreshProfile: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -82,6 +84,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await getSupabase().auth.signOut();
   }, []);
 
+  const refreshProfile = useCallback(async () => {
+    const supabase = getSupabase();
+    const { data: s } = await supabase.auth.getSession();
+    if (!s.session) return;
+    const { data } = await supabase
+      .from("profiles")
+      .select("id, email, full_name, role, status")
+      .eq("id", s.session.user.id)
+      .maybeSingle();
+    setProfile(data ?? null);
+  }, []);
+
   const value = useMemo<AuthState>(
     () => ({
       ready,
@@ -90,8 +104,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       profile,
       isAdmin: profile?.role === "admin" && profile.status === "active",
       signOut,
+      refreshProfile,
     }),
-    [ready, configured, session, profile, signOut],
+    [ready, configured, session, profile, signOut, refreshProfile],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
