@@ -28,3 +28,16 @@ verify_jwt = false
 
 [functions.delete-user]
 verify_jwt = false
+
+# Production (hosted project). `npx supabase config push` applies these over the settings above.
+[remotes.production]
+project_id = "xqubuardmfghpjyfnkqd"
+
+[remotes.production.auth]
+enable_signup = false
+site_url = "https://frontier-job-board.vercel.app"
+additional_redirect_urls = [
+  "https://frontier-job-board.vercel.app/auth/callback",
+  "https://frontier-job-board.vercel.app/auth/confirm",
+  "https://frontier-job-board.vercel.app/set-password",
+]

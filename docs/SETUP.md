@@ -1,5 +1,10 @@
 # Technical setup, deployment and recovery
 
+**Current production (V1):** site https://frontier-job-board.vercel.app · Supabase project `frontier-job-board`
+(ref `xqubuardmfghpjyfnkqd`) · Vercel team "Frontier Fellow Job Board", project `frontier-job-board`, deploys from
+`main` of FrontierGirls/job-board. Production auth settings live in `[remotes.production]` in `supabase/config.toml`
+(apply with `npx supabase config push`).
+
 Everything runs on accounts the client controls: **GitHub**, **Supabase**, **Vercel**, plus an email (SMTP) provider.
 Allow about 60–90 minutes the first time. Steps are in order.
 
