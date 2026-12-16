@@ -1,0 +1,43 @@
+{
+  "jobs": [
+    {
+      "id": 7001001,
+      "internal_job_id": 55,
+      "title": "Digital Transformation Analyst",
+      "updated_at": "2026-12-14T09:00:00Z",
+      "first_published": "2026-12-08T09:00:00Z",
+      "location": {
+        "name": "London, England, United Kingdom"
+      },
+      "absolute_url": "https://job-boards.greenhouse.io/acme/jobs/7001001",
+      "company_name": "Acme",
+      "content": "&lt;p&gt;Drive &lt;strong&gt;digital transformation&lt;/strong&gt;. Visa sponsorship is available.&lt;/p&gt;",
+      "offices": [
+        {
+          "name": "London"
+        }
+      ]
+    },
+    {
+      "id": 7001002,
+      "title": "Business Analyst",
+      "updated_at": "2026-12-14T09:00:00Z",
+      "location": {
+        "name": "Manchester, UK"
+      },
+      "absolute_url": "https://job-boards.greenhouse.io/acme/jobs/7001002",
+      "content": "&lt;p&gt;BA role&lt;/p&gt;"
+    },
+    {
+      "id": 7001003,
+      "title": "Software Engineer",
+      "updated_at": "2026-12-13T09:00:00Z",
+      "first_published": "2026-12-13T09:00:00Z",
+      "location": {
+        "name": "London"
+      },
+      "absolute_url": "https://job-boards.greenhouse.io/acme/jobs/7001003",
+      "content": ""
+    }
+  ]
+}

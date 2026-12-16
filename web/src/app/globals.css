@@ -1,0 +1,111 @@
+@import "tailwindcss";
+
+/*
+ * TEMPORARY DESIGN TOKENS
+ * Placeholder theme until the official Frontier / Girls Talk brand assets are
+ * supplied. To rebrand, change the values below (and the logo in
+ * src/components/brand.tsx); components only use these tokens.
+ */
+@theme {
+  --color-ink: #17153b;          /* primary text */
+  --color-ink-muted: #5b5876;    /* secondary text (AA on white and canvas) */
+  --color-canvas: #f6f5fb;       /* page background */
+  --color-surface: #ffffff;      /* cards */
+  --color-line: #e3e1ee;         /* borders */
+  --color-brand: #4c2fd8;        /* primary actions, links */
+  --color-brand-strong: #3a1fb8; /* hover */
+  --color-brand-soft: #eeeaff;   /* tints */
+  --color-accent: #e0533a;       /* highlights */
+  --color-ok: #0f6e45;
+  --color-ok-soft: #e3f5ec;
+  --color-warn: #8a4b00;
+  --color-warn-soft: #fff3df;
+  --color-bad: #b42318;
+  --color-bad-soft: #fdecea;
+  --color-info-soft: #e8f1fd;
+  --color-info: #1d4f91;
+
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --radius-card: 0.875rem;
+}
+
+html {
+  color-scheme: light;
+}
+
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
+
+/* Visible, consistent keyboard focus everywhere. */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 3px solid var(--color-brand);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.skip-link {
+  position: absolute;
+  left: 1rem;
+  top: -4rem;
+  z-index: 50;
+  background: var(--color-ink);
+  color: white;
+  padding: 0.5rem 1rem;
+  border-radius: 0.5rem;
+}
+.skip-link:focus {
+  top: 1rem;
+}
+
+@layer components {
+  .input {
+    @apply block w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink shadow-xs placeholder:text-ink-muted/70 disabled:opacity-60;
+  }
+  .label {
+    @apply mb-1 block text-sm font-medium text-ink;
+  }
+  .hint {
+    @apply mt-1 text-xs text-ink-muted;
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  /* Use with .btn, e.g. className="btn btn-primary" */
+  .btn-primary {
+    @apply bg-brand text-white hover:bg-brand-strong;
+  }
+  .btn-secondary {
+    @apply border border-line bg-surface text-ink hover:bg-canvas;
+  }
+  .btn-danger {
+    @apply border border-bad/30 bg-surface text-bad hover:bg-bad-soft;
+  }
+  .btn-sm {
+    @apply px-3 py-1.5 text-xs;
+  }
+  .card {
+    @apply rounded-[var(--radius-card)] border border-line bg-surface;
+  }
+  .link {
+    @apply font-medium text-brand underline-offset-2 hover:underline;
+  }
+  .table {
+    @apply w-full border-collapse text-left text-sm;
+  }
+  .table th {
+    @apply border-b border-line px-3 py-2 text-xs font-semibold uppercase tracking-wide text-ink-muted;
+  }
+  .table td {
+    @apply border-b border-line px-3 py-3 align-top;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

@@ -1,0 +1,137 @@
+# Shared backend contract
+
+Any frontend (the Next.js fallback in `web/`, or a replacement) talks to the same Supabase project through:
+**Supabase Auth**, **PostgREST** (tables, one view, RPC functions) and two **Edge Functions**. There is no other API
+and no duplicate database. Permissions are enforced in Postgres (RLS + `SECURITY DEFINER` functions), so a frontend
+cannot grant itself access it should not have.
+
+Use `@supabase/supabase-js` (or plain HTTP) with the project URL and the **anon / publishable key** only.
+TypeScript types: `web/src/lib/backend/database.types.ts` (or regenerate with `supabase gen types`).
+
+## Authentication
+
+| Operation | Call |
+|---|---|
+| Sign in | `auth.signInWithPassword({ email, password })` |
+| Sign out | `auth.signOut()` |
+| Forgotten password | `auth.resetPasswordForEmail(email, { redirectTo: '<site>/auth/confirm?next=/set-password' })` |
+| Set password (after invite/reset link) | `auth.updateUser({ password })` |
+| Email links | `<site>/auth/confirm?token_hash=…&type=invite|recovery` → `auth.verifyOtp({ type, token_hash })`; default templates send `#access_token=…` to `<site>/auth/callback` → `auth.setSession(...)` |
+| Who am I | `auth.getClaims()` then `from('profiles').select('id,email,full_name,role,status').eq('id', sub).single()` |
+
+Sign-up is disabled; users are invited (see `invite-users`). `role` is `admin` or `fellow`; `status` is `active` or
+`disabled` (disabled users can authenticate but every query returns nothing).
+
+## Fellow operations (any active user)
+
+### `fellow_jobs` (view): published, unexpired jobs, public columns only
+
+Columns: `id, title, company, location, region, workplace_type, opportunity_type, seniority, role_family, description,
+salary, apply_url, posted_at, deadline, eligibility_notes, sponsorship, source_attribution, published_at`.
+
+```ts
+supabase.from('fellow_jobs')
+  .select('id,title,company,location,region,workplace_type,opportunity_type,role_family,salary,posted_at,deadline,source_attribution', { count: 'exact' })
+  .or('title.ilike.*analyst*,company.ilike.*analyst*')   // search (strip , ( ) * % from user input)
+  .eq('region', 'london')                               // london | north_west | uk_remote
+  .eq('opportunity_type', 'internship')                 // job | internship | placement | fellowship | contract | freelance | apprenticeship | graduate
+  .eq('workplace_type', 'remote')                       // onsite | hybrid | remote | unknown
+  .eq('role_family', 'Business Analysis')
+  .order('published_at', { ascending: false })
+  .range(0, 19)
+```
+
+Apply links must open the employer/source page (`apply_url`) in a new tab. Show `source_attribution` (some sources
+require it). Never show scores or internal notes: they are not available to Fellows anyway.
+
+**`relevance_rank`** (added in `20261215000300_fellow_relevance_rank.sql`): integer, 1 = most relevant live role.
+It is the order of the internal fit score (ties: newest first); the score itself is never exposed. Sort with
+`.order('relevance_rank')` for "Most relevant" and `.order('published_at', { ascending: false })` for "Date added".
+
+### `rpc('get_job_filter_options')` → `{ role_families: string[], regions: string[], opportunity_types: string[], workplace_types: string[] }`
+
+Only values present on live jobs.
+
+### Application tracking (FR23, added 15 Dec 2026: `20261215000200_application_tracking.sql`)
+
+A Fellow records that they applied on the employer's site. Stores only user, job and time (no CV or
+application content). Each Fellow sees only their own rows; admins have no read access.
+
+| RPC | Arguments | Effect |
+|---|---|---|
+| `fellow_mark_applied` | `p_job_id` | Adds the role to the caller's list (idempotent). Only for roles currently in `fellow_jobs`; otherwise `P0002`. |
+| `fellow_unmark_applied` | `p_job_id` | Removes it from the caller's list. |
+| `fellow_my_applications` | none | `[{ job_id, applied_at, title, company, location, region, apply_url, deadline, is_open }]`, newest first. Closed roles stay listed with `is_open = false`. |
+
+The `job_applications` table is readable (own rows only) but not writable by browser roles.
+
+## Admin operations (role = admin)
+
+Admins can `select` from `jobs`, `job_events`, `sources`, `discovery_runs`, `discovery_run_sources`, `role_families`,
+`app_settings`, and all `profiles`. They cannot write tables directly; every change is an RPC below. Each RPC raises
+`42501 Administrator access required` for non-admins, and `22023`/`P0002` with a readable message for invalid input.
+
+| RPC | Arguments | Effect |
+|---|---|---|
+| `admin_dashboard_summary` | none | Counts by status, flagged, live, last 7 days, sources, people, last run. |
+| `admin_weekly_digest` | `p_since?` (timestamptz, default now − 7 days), `p_limit?` (1–50, default 10) | Read-only. Returns `fellow_jobs` rows (public columns) published since `p_since` and still live, best first (ordered by internal fit score, which is not returned). Feeds the human-reviewed weekly email/WhatsApp drafts (FR20). Added in `20261215000100_weekly_digest.sql`. |
+| `admin_approve_job` | `p_job_id`, `p_checklist`, `p_note?` | `pending/rejected/archived/expired` → `published`. **One-click (migration 0600):** `p_checklist` `{}` or `null` publishes immediately, recording `verification = {method: 'admin_approval', checked_by, checked_at}`. A non-empty checklist `{employer_legitimate, application_link_works, role_is_live, deadline_valid, uk_eligible}` (each `'yes'|'uncertain'`; note required if any uncertain) is still validated, as the `web/` admin sends. Refuses past deadlines. |
+| `admin_reject_job` | `p_job_id`, `p_note?` | → `rejected` (kept rejected by future runs). |
+| `admin_archive_job` | `p_job_id`, `p_note?` | `published/pending` → `archived` (unpublish). |
+| `admin_restore_job` | `p_job_id`, `p_note?` | `rejected/archived/expired` → `pending`. |
+| `admin_update_job` | `p_job_id`, `p_changes` object of: title, company, location, region, workplace_type, opportunity_type, seniority, role_family, description, salary, apply_url, posted_at, deadline, uk_eligibility, eligibility_notes, sponsorship, internal_notes (`null`/`""` clears) | Edits; changed fields are locked against ingestion overwrite. Published jobs stay published. |
+| `admin_create_job` | `p_job` (same fields; `title` and `apply_url` required; optional `source_url`) | New manual job in `pending`. Since migration `20261216000100` a trigger sets a manual job's `posted_at` to when it was added (any supplied `posted_at` is ignored) and removes the `unknown_posting_date` flag. Discovered jobs keep the source's date (NULL when unknown). |
+| `admin_set_source_enabled` | `p_source_id`, `p_enabled`, `p_terms_confirmed` | Enabling requires a supported connector, valid config and confirmed terms. |
+| `admin_upsert_source` | `p_source` `{id?}` or `{key, name, connector, config, website?, attribution?, notes?, terms_status?}` | Create (disabled) or update a source. Employer connectors need config `board_token` / `company` / `organization` / `company_id`. |
+| `admin_upsert_role_family` | `p_family` `{id?, name, job_titles[], match_terms[], search_terms[], enabled, sort_order}` | Create/update a role family. |
+| `admin_update_setting` | `p_key`, `p_value` | Numbers: `freshness_days` (1–90), `deadline_buffer_days` (0–60), `missing_runs_before_expiry` (1–10), `link_recheck_days` (1–30), `max_jobs_per_source` (10–5000). Boolean: `link_check_enabled`. Lists (migration 0500): `target_regions` ⊆ `london`, `north_west`, `uk_remote`, `uk_other` (never `outside_uk`; default the agreed first three) and `opportunity_types` ⊆ the 8 job types (default all). Lists must be non-empty; stored de-duplicated in canonical order. |
+| `admin_list_people` | none | Admins only (migration 0500). Rows `{id, email, full_name, role, status, created_at, invited_at, last_sign_in_at, invitation}` where `invitation` is `invited` (invite sent, never signed in), `joined` or `not_signed_in`. Reads `auth.users` timestamps only. |
+| `admin_set_user_role` | `p_user_id`, `p_role` (`admin`/`fellow`) | Cannot remove the last admin. |
+| `admin_set_user_status` | `p_user_id`, `p_status` (`active`/`disabled`) | Cannot disable yourself or the last admin. |
+| `admin_request_discovery_run` | none | Queues a run (409-style error if one is queued/running). Normally called via `trigger-discovery`. |
+
+Useful reads:
+
+```ts
+// Review queue (internal score order)
+supabase.from('jobs').select('*, source:sources(name)').eq('status', 'pending')
+  .order('fit_score', { ascending: false, nullsFirst: false })
+// History of one job
+supabase.from('job_events').select('*, actor:profiles(full_name,email)').eq('job_id', id).order('created_at', { ascending: false })
+// Runs with per-source results
+supabase.from('discovery_runs').select('*, sources:discovery_run_sources(*, source:sources(name))').order('requested_at', { ascending: false })
+```
+
+### Frontends using these operations
+
+The Lovable admin uses only the operations above. Its People tab calls `admin_list_people`, `admin_set_user_role`,
+`admin_set_user_status` and the `invite-users` Edge Function; its Settings tab calls `admin_update_setting` and
+`admin_upsert_role_family` and reads `app_settings` / `role_families`. Earlier (15 Dec 2026) it added:
+`admin_set_source_enabled`, `admin_upsert_source`, `admin_create_job`, `admin_update_job`,
+`admin_archive_job`, `admin_restore_job`, plus table reads of `sources`, `discovery_runs` and
+`discovery_run_sources`, and the `trigger-discovery` Edge Function. Migration
+`20261215000400_employer_boards_and_source_research.sql` is data only: 42 employer boards (disabled,
+terms unverified) and research notes on catalogue sources. Migration `20261216000200_greenhouse_employer_boards.sql` is data only: 98 more Greenhouse boards (off, unverified).
+
+## Edge Functions (signed-in admin; send the user's access token)
+
+`supabase.functions.invoke(name, { body })` adds the `Authorization` header automatically.
+
+| Function | Body | Response |
+|---|---|---|
+| `trigger-discovery` | `{}` | `202 { run }`; `403` not admin; `409` already running; `502`/`500` GitHub not reachable/configured (run is marked failed with the reason). |
+| `delete-user` | `{ user_id }` | Admin only. Permanently deletes the account and email from Auth (profile and application marks cascade; job history keeps the event with the actor cleared). Refuses yourself (400) and anyone whose access is still on (409): turn access off first. `{ deleted: { id, email } }`. |
+| `invite-users` | `{ emails: string[] \| string, role: 'fellow' \| 'admin', full_name?: string }` | `{ results: [{ email, status: 'invited' \| 'already_registered' \| 'invalid' \| 'error', message? }] }` (max 100 per call). |
+
+## Status values
+
+- Job `status`: `pending` → `published` | `rejected`; `published` → `archived` | `expired` | `rejected`; any closed → `pending` (restore).
+- `review_flags`: `unknown_posting_date`, `unknown_deadline`, `uk_eligibility_unclear`, `location_unclear`,
+  `possible_duplicate`, `link_unverified`, `link_broken`.
+- `closed_reason`: `deadline_passed`, `missing_from_source`, `link_broken`, `archived_by_admin`.
+- Run `status`: `queued`, `running`, `completed`, `partial_failure`, `failed`.
+
+## Replacing or removing the fallback frontend
+
+Deploy the new frontend against the same Supabase URL and anon key, add its URL to Supabase Auth redirect URLs and
+`SITE_URL`, then delete the `web/` Vercel project. Nothing in the database, ingestion or Edge Functions depends on `web/`.

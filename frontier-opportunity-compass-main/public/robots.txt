@@ -1,0 +1,3 @@
+# Private, invite-only job board: nothing here should be indexed.
+User-agent: *
+Disallow: /

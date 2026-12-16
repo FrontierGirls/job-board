@@ -1,0 +1,30 @@
+# Supabase CLI configuration (local development + function settings).
+# Run `supabase link --project-ref <ref>` once to connect this folder to the hosted project.
+project_id = "frontier-job-board"
+
+[api]
+schemas = ["public"]
+
+[auth]
+# Invite-only: Fellows and admins are invited from the admin portal.
+enable_signup = false
+site_url = "http://localhost:3000"
+additional_redirect_urls = ["http://localhost:3000/auth/callback", "http://localhost:3000/auth/confirm"]
+
+[auth.email]
+# Keep the email provider ON: invited users sign in with email + password.
+# (`enable_signup = false` here would disable email logins entirely in current
+# Supabase CLI versions. The [auth] enable_signup = false above already blocks
+# self-registration.) Confirmation is not needed for invited users.
+enable_confirmations = false
+
+# All three functions authorise the caller inside the database (is_admin()), which
+# works with legacy and new Supabase JWT signing keys, so the gateway check is off.
+[functions.trigger-discovery]
+verify_jwt = false
+
+[functions.invite-users]
+verify_jwt = false
+
+[functions.delete-user]
+verify_jwt = false

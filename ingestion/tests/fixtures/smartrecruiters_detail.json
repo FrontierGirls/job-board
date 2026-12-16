@@ -1,0 +1,14 @@
+{
+  "jobAd": {
+    "sections": {
+      "jobDescription": {
+        "title": "Job Description",
+        "text": "<p>Join our graduate scheme in MediaCity.</p>"
+      },
+      "qualifications": {
+        "title": "Qualifications",
+        "text": "<p>Any degree. You must have the right to work in the UK.</p>"
+      }
+    }
+  }
+}

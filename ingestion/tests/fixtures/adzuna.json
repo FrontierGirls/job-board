@@ -1,0 +1,68 @@
+{
+  "count": 3,
+  "results": [
+    {
+      "id": "4870001",
+      "title": "AI Implementation <strong>Analyst</strong>",
+      "created": "2026-12-11T09:00:00Z",
+      "redirect_url": "https://www.adzuna.co.uk/jobs/land/ad/4870001",
+      "description": "Help clients adopt <b>AI tools</b> and automate workflows. Hybrid, 2 days in our London office. You must have the right to work in the UK; we are unable to offer visa sponsorship.",
+      "company": {
+        "display_name": "Northwind Consulting"
+      },
+      "location": {
+        "display_name": "Shoreditch, East London",
+        "area": [
+          "UK",
+          "London",
+          "East London",
+          "Shoreditch"
+        ]
+      },
+      "salary_min": 32000,
+      "salary_max": 38000,
+      "salary_is_predicted": "0",
+      "contract_type": "permanent",
+      "contract_time": "full_time"
+    },
+    {
+      "id": "4870002",
+      "title": "Business Analyst",
+      "created": "2026-12-09T09:00:00Z",
+      "redirect_url": "https://www.adzuna.co.uk/jobs/land/ad/4870002",
+      "description": "Business analyst for our Manchester digital team.",
+      "company": {
+        "display_name": "Mancunian Health"
+      },
+      "location": {
+        "display_name": "Manchester, Greater Manchester",
+        "area": [
+          "UK",
+          "North West England",
+          "Greater Manchester",
+          "Manchester"
+        ]
+      },
+      "salary_min": 41234.55,
+      "salary_max": 41234.55,
+      "salary_is_predicted": "1"
+    },
+    {
+      "id": "4870003",
+      "title": "Senior Business Analyst",
+      "created": "2026-12-12T09:00:00Z",
+      "redirect_url": "https://www.adzuna.co.uk/jobs/land/ad/4870003",
+      "description": "Lead analyst.",
+      "company": {
+        "display_name": "Big Bank"
+      },
+      "location": {
+        "display_name": "London",
+        "area": [
+          "UK",
+          "London"
+        ]
+      }
+    }
+  ]
+}

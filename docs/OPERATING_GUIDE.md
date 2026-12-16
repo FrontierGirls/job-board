@@ -1,0 +1,113 @@
+# Frontier Jobs: one-page operating guide
+
+**Who:** Demola and designated Girls Talk administrators. **Where:** the Frontier Jobs site → **Admin**.
+**Rule:** nothing reaches Fellows until an administrator approves it.
+
+## Where to do things (Lovable admin, 15 Dec 2026)
+
+Everything routine is in **Admin View** of the Fellow board app (`frontier-opportunity-compass-main/`).
+You never need Supabase, GitHub or the code for these:
+
+| Task | Where |
+|---|---|
+| Review, approve, reject roles | Review Opportunities tab: Approve (publishes immediately, no questions) or Reject |
+| Edit a role | Edit on its card. Edited fields are never overwritten by discovery. |
+| Add a role found by hand | Add Opportunity (top right). It goes to Review as pending. |
+| Take a role off the board / bring it back | Remove from Board / Restore |
+| Run discovery now | Run Discovery Now (top right). It also runs daily at 06:17 UTC. |
+| See run history and failures | Discovery Runs tab: per source, what was fetched, matched, new and why others were skipped |
+| Switch sources on/off, change settings | Sources tab: switch (asks you to confirm you checked the terms), Settings |
+| Add an employer job board | Sources → Add Employer Board: paste any job advert link from Greenhouse, Lever, Ashby or SmartRecruiters |
+| Sources needing attention | Sources → "Needs attention" (enabled sources whose last run failed, with a plain-English hint) |
+| Weekly email/WhatsApp text | Weekly Update Drafts tab (copy and send yourself) |
+| Invite Fellows or administrators | People tab → Invite: paste emails, choose Fellow or Administrator. Results show per address. |
+| See who has joined | People tab: "Invited, not signed in yet" / "Joined" (with last sign-in) |
+| Give someone both Fellow and admin access | People → **Give Admin Access** (or invite as "Fellow + Administrator"). Admins always keep the Fellow board, including "Did you apply?" tracking, and switch with **Fellow View / Admin View** at the top. **Remove Admin Access** leaves them a Fellow. |
+| Turn someone's access off / back on, change role | People tab, on their row (asks you to confirm). You cannot turn yourself off or remove the last administrator. |
+| Delete someone and their email completely | People tab: first **Turn Off Access**, then **Delete Permanently** and type their email to confirm. Cannot be undone; re-invite to give access again. |
+| Role categories and search keywords | Settings tab → Role categories: titles, match phrases, search phrases, on/off, order |
+| Freshness (18 days), deadline buffer (7 days), link checks | Settings tab → Freshness and checks |
+| Locations and opportunity types kept | Settings tab → Eligibility. Defaults are the agreed criteria; outside the UK can never be chosen. |
+
+Everything is now in the Lovable admin; the `web/` admin remains as a fallback. Source research:
+`docs/10_SOURCE_FEASIBILITY.md`. Before go-live: `docs/11_PRODUCTION_READINESS.md`.
+
+## What the match % means
+
+The percentage on each role in Review is an **internal score from 0 to 100** that orders the queue so the most
+promising roles come first. Fellows never see it, and it never publishes anything. It is worked out by fixed rules
+when discovery finds the role, **not by AI**, so it needs no AI service, API key or cost to stay up to date. Points are
+added for:
+
+| Points | For |
+|---|---|
+| up to 35 | the title matches a category's agreed job title (35) or one of its match phrases (25) |
+| up to 10 | a core category (AI adoption, AI operations, digital transformation, automation, no-code) |
+| up to 10 | entry or junior level (mid-level 6) |
+| 10 | London, North West England or remote with UK eligibility |
+| up to 10 | posted in the last 7 days (older 6; unknown 2) |
+| up to 5 | a closing date at least 14 days away |
+| up to 15 | training-related words in the advert (automation, Power Platform, Copilot, workflow, change management…) |
+| 5 | listed on the employer's own job board |
+| 3 | "training provided" / "no experience required" |
+| minus up to 12 | 3 for each thing to check (unclear location, unknown posting date…) |
+
+It is recalculated each time discovery sees the role again. Change what it rewards by editing role categories in
+Settings. Roles you add by hand have no score.
+
+## Weekly routine (target: under 45 minutes)
+
+1. **Every day: discovery runs automatically** (06:17 UTC). To run it at another time: **Overview → Run discovery now**.
+   Check **Discovery runs**: *Completed* is good; *Partial failure* means one source failed but the others worked
+   (see "Per source"); *Failed* means nothing ran (see Problems below).
+2. **Review the queue** (**Review queue**, about 10–15 minutes). Highest internal score first. Scores are for admins only.
+   - Obvious mismatch (wrong field, senior, not UK)? Click **Reject** in the list.
+   - Otherwise open the application link and check it yourself: employer is legitimate (recruitment agencies
+     are fine) · link works · role is still open · closing date valid · open to UK-based applicants.
+     If any of these is a clear *no*, click **Reject**.
+   - Fix anything wrong with **Edit details** first (e.g. add the closing date from the advert). Your edits are
+     kept even when discovery sees the job again.
+   - Click **Approve**. There are no extra questions: the role appears on the Fellows' board immediately.
+     Published by mistake? **Remove from Board**, then **Restore** sends it back to review.
+3. **Glance at the board** (**Job board**) as Fellows see it. Expired roles disappear by themselves when the closing
+   date passes or the employer removes the advert. Remove a role early with **Unpublish / archive** on its page.
+4. **Weekly email/WhatsApp update:** written by the team. Use **All jobs → Published** to pick the best 8–10 new roles.
+
+Flags you will see: *Posting date unknown*, *No closing date*, *UK eligibility unclear* (e.g. "Europe"),
+*Location unclear*, *Possible duplicate* (same company and title from another source), *Link not verified*
+(site blocked the automatic check: open it yourself), *Link broken*.
+
+## Adding roles by hand
+
+From email alerts (LinkedIn, Indeed, Glassdoor), employer partners or careers pages: **Review queue → Add a job manually**.
+Paste the details and the employer's application link, then approve it as usual.
+
+## Sources
+
+**Sources** lists every source. All start **Off**. Before enabling one, check its terms allow automated access and
+redistribution, note the attribution it requires, and its rate limits, then record what you checked in its **Settings
+→ Notes**. Enable it with the confirmation tick. To follow a specific employer that uses Greenhouse, Lever, Ashby or
+SmartRecruiters: **Add an employer job board** with the board name from the advert link (e.g. `jobs.lever.co/acme` →
+`acme`). If a source keeps failing, **Disable** it; the others continue.
+
+Discovery rules (maximum role age 18 days, minimum 7 days before closing, etc.) and the **role families** (job titles
+and search phrases) are in **Settings**.
+
+## People and access
+
+Access is invite-only. **People → Invite**: paste one email per line, choose Fellow or Administrator, send.
+Fellows set a password from the email and can then browse, search, filter and open roles, and apply on the employer's
+site. **Turn off access** removes someone immediately; **Restore access** undoes it. Forgotten passwords: "Forgotten
+your password?" on the sign-in page. The platform stores only email, optional name and role (no CVs or programme data).
+
+## Problems
+
+| You see | Do this |
+|---|---|
+| Run *Failed* / *Partial failure* | Read the error on Discovery runs. Usually an expired API key or a source being down. Run again later; re-running never duplicates jobs or undoes decisions. |
+| "GitHub is not configured" / run will not start | Use GitHub → Actions → *Job discovery* → Run workflow; ask the technical owner to renew the GitHub token. |
+| Nothing new in the queue | Check at least one source is enabled and the latest run completed. Quiet weeks happen. |
+| Invitation email not received | Check spam; re-invite; ask the technical owner to check the email (SMTP) settings. |
+| A Fellow reports a dead link | Open the job in Admin → Unpublish / archive. |
+
+Technical details, deployment and recovery: `docs/SETUP.md`. Developer notes: `CLAUDE.md`.

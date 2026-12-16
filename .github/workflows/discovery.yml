@@ -1,0 +1,60 @@
+name: Job discovery
+
+# Runs the ingestion engine. Three ways to start it:
+#   * Daily schedule (06:17 UTC every day). Scheduled runs only fire from the default branch.
+#     GitHub pauses schedules in public repos after 60 days without commits: re-enable in the Actions tab.
+#   * "Run discovery" in the admin portal (trigger-discovery Edge Function passes run_id).
+#   * Actions tab > Job discovery > Run workflow (leave run_id blank).
+# Safe to rerun: repeated runs never duplicate jobs or change admin decisions.
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Run id queued from the admin portal (leave blank when starting here)"
+        required: false
+        default: ""
+      sources:
+        description: "Optional comma-separated source keys, e.g. remotive,adzuna (blank = all enabled)"
+        required: false
+        default: ""
+
+concurrency:
+  group: job-discovery
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: ingestion
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: ingestion/requirements.txt
+
+      - name: Install
+        run: pip install -r requirements.txt
+
+      - name: Run discovery
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          ADZUNA_APP_ID: ${{ secrets.ADZUNA_APP_ID }}
+          ADZUNA_APP_KEY: ${{ secrets.ADZUNA_APP_KEY }}
+          REED_API_KEY: ${{ secrets.REED_API_KEY }}
+          RUN_ID: ${{ inputs.run_id }}
+          RUN_TRIGGER: ${{ github.event_name == 'schedule' && 'schedule' || (inputs.run_id && 'admin' || 'manual') }}
+          SOURCES: ${{ inputs.sources }}
+        run: python -m frontier_ingest --sources "${SOURCES}"

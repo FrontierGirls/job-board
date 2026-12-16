@@ -1,0 +1,34 @@
+{
+  "jobs": [
+    {
+      "id": "f00-1",
+      "title": "AI Governance Associate",
+      "location": "London",
+      "isListed": true,
+      "isRemote": false,
+      "workplaceType": "Hybrid",
+      "employmentType": "FullTime",
+      "descriptionPlain": "Support responsible AI governance.",
+      "publishedAt": "2026-12-05T09:00:00Z",
+      "jobUrl": "https://jobs.ashbyhq.com/acme/f00-1",
+      "applyUrl": "https://jobs.ashbyhq.com/acme/f00-1/application",
+      "address": {
+        "postalAddress": {
+          "addressCountry": "United Kingdom",
+          "addressLocality": "London"
+        }
+      },
+      "compensation": {
+        "scrapeableCompensationSalarySummary": "\u00a340K \u2013 \u00a348K"
+      }
+    },
+    {
+      "id": "f00-2",
+      "title": "Business Analyst",
+      "location": "London",
+      "isListed": false,
+      "publishedAt": "2026-12-13T09:00:00Z",
+      "jobUrl": "https://jobs.ashbyhq.com/acme/f00-2"
+    }
+  ]
+}

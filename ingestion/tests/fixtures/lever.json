@@ -1,0 +1,33 @@
+[
+  {
+    "id": "a1b2c3",
+    "text": "Implementation Specialist",
+    "hostedUrl": "https://jobs.lever.co/acme/a1b2c3",
+    "applyUrl": "https://jobs.lever.co/acme/a1b2c3/apply",
+    "createdAt": 1796893200000,
+    "workplaceType": "hybrid",
+    "country": "GB",
+    "categories": {
+      "commitment": "Full-time",
+      "location": "London",
+      "team": "Customer",
+      "allLocations": [
+        "London"
+      ]
+    },
+    "descriptionPlain": "Implement our platform for new customers.",
+    "lists": [
+      {
+        "text": "Requirements",
+        "content": "<li>1-2 years of experience</li>"
+      }
+    ],
+    "additionalPlain": "",
+    "salaryRange": {
+      "min": 35000,
+      "max": 42000,
+      "currency": "GBP",
+      "interval": "per-year-salary"
+    }
+  }
+]

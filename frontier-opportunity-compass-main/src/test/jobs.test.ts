@@ -1,0 +1,267 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  EMPTY_FILTERS,
+  sortJobs,
+  daysUntil,
+  emailDraft,
+  excerpt,
+  filterJobs,
+  rankBySearch,
+  filterOptions,
+  locationOptions,
+  matchesLocation,
+  northWestPlace,
+  fromAdminRow,
+  isExpiringSoon,
+  locationLabel,
+  whatsappDraft,
+  type AdminJob,
+  type FellowJob,
+} from "@/lib/jobs";
+import { errorMessage, safeNext } from "@/lib/errors";
+import { firstName } from "@/lib/names";
+
+// Test fixtures only: shaped like rows from the `fellow_jobs` view. Not used by the app.
+const NOW = new Date("2026-12-15T09:00:00Z");
+const base: FellowJob = {
+  id: "00000000-0000-0000-0000-000000000001",
+  title: "AI Implementation Analyst",
+  company: "Example Ltd",
+  location: "London, UK",
+  region: "london",
+  workplace_type: "hybrid",
+  opportunity_type: "job",
+  seniority: "entry",
+  role_family: "AI Adoption & Implementation",
+  description: "Help teams adopt AI tools.",
+  salary: "£32,000",
+  apply_url: "https://example.org/jobs/1",
+  posted_at: "2026-12-10T00:00:00Z",
+  deadline: "2026-12-20",
+  eligibility_notes: null,
+  sponsorship: "unknown",
+  source_attribution: "Jobs by Example",
+  published_at: "2026-12-14T10:00:00Z",
+  relevance_rank: 2,
+};
+const jobs: FellowJob[] = [
+  base,
+  {
+    ...base,
+    id: "2",
+    title: "Business Analyst",
+    company: "Beta",
+    region: "north_west",
+    location: "Manchester",
+    workplace_type: "onsite",
+    deadline: null,
+    role_family: "Business Analysis",
+  },
+  {
+    ...base,
+    id: "3",
+    title: "Automation Specialist",
+    company: "Gamma",
+    region: "uk_remote",
+    workplace_type: "remote",
+    opportunity_type: "contract",
+    deadline: "2027-01-30",
+  },
+];
+
+describe("dates", () => {
+  it("counts whole days until a deadline and handles unknown dates", () => {
+    expect(daysUntil("2026-12-20", NOW)).toBe(5);
+    expect(daysUntil("2026-12-14", NOW)).toBe(-1);
+    expect(daysUntil(null, NOW)).toBeNull();
+  });
+  it("treats live deadlines within 10 days as expiring soon", () => {
+    expect(isExpiringSoon({ deadline: "2026-12-20" }, NOW)).toBe(true);
+    expect(isExpiringSoon({ deadline: "2027-01-30" }, NOW)).toBe(false);
+    expect(isExpiringSoon({ deadline: null }, NOW)).toBe(false);
+  });
+});
+
+describe("filters", () => {
+  it("search narrows letter by letter from the start of words, best matches first", () => {
+    const ids = (q: string) =>
+      rankBySearch(filterJobs(jobs, { ...EMPTY_FILTERS, q }, NOW), q).map((j) => j.id);
+    // "a": titles starting with A first (AI…, Automation…), then a word starting with A (Business Analyst).
+    expect(ids("a")).toEqual([base.id, "3", "2"]);
+    expect(ids("au")).toEqual(["3"]);
+    expect(ids("an")).toEqual([base.id, "2"]); // "…Analyst" in both titles
+    expect(ids("busi")).toEqual(["2"]);
+    expect(ids("b")).toEqual(["2"]); // not every role containing a "b"
+    expect(ids("ai imp")).toEqual([base.id, "3"]); // title first, then the category match
+    expect(ids("beta")).toEqual(["2"]); // company
+    expect(ids("adopt")).toEqual([base.id, "3"]); // category ("AI Adoption…")
+    expect(ids("help")).toEqual([]); // descriptions are not searched
+    // Each extra letter only narrows the list.
+    for (const word of ["analyst", "automation", "manchester"])
+      for (let i = 1; i < word.length; i++)
+        expect(ids(word.slice(0, i + 1)).every((id) => ids(word.slice(0, i)).includes(id))).toBe(
+          true,
+        );
+    expect(ids("zzz")).toEqual([]);
+    expect(ids("  ")).toEqual([base.id, "2", "3"]);
+  });
+  it("searches title, company and location", () => {
+    expect(filterJobs(jobs, { ...EMPTY_FILTERS, q: "gamma" }, NOW).map((j) => j.id)).toEqual(["3"]);
+    expect(filterJobs(jobs, { ...EMPTY_FILTERS, q: "manchester" }, NOW).map((j) => j.id)).toEqual([
+      "2",
+    ]);
+  });
+  it("filters by location, workplace, type and deadline labels", () => {
+    expect(
+      filterJobs(jobs, { ...EMPTY_FILTERS, location: "North West England" }, NOW).map((j) => j.id),
+    ).toEqual(["2"]);
+    expect(
+      filterJobs(jobs, { ...EMPTY_FILTERS, workplace: "Remote" }, NOW).map((j) => j.id),
+    ).toEqual(["3"]);
+    expect(filterJobs(jobs, { ...EMPTY_FILTERS, type: "Contract" }, NOW).map((j) => j.id)).toEqual([
+      "3",
+    ]);
+    expect(
+      filterJobs(jobs, { ...EMPTY_FILTERS, deadline: "Missing Deadline" }, NOW).map((j) => j.id),
+    ).toEqual(["2"]);
+    expect(
+      filterJobs(jobs, { ...EMPTY_FILTERS, deadline: "Expiring Soon" }, NOW).map((j) => j.id),
+    ).toEqual([base.id]);
+  });
+  it("builds filter options from the loaded roles", () => {
+    const o = filterOptions(jobs);
+    expect(o.location.slice(0, 3)).toEqual(["London", "North West England (all)", "Carlisle"]);
+    expect(o.location.at(-1)).toBe("Remote (UK)");
+    expect(o.workplace).toEqual(["Hybrid", "On-site", "Remote"]);
+  });
+});
+
+describe("display", () => {
+  it("shortens long descriptions at a word boundary", () => {
+    const text = "word ".repeat(100);
+    const out = excerpt(text, 50);
+    expect(out.length).toBeLessThanOrEqual(51);
+    expect(out.endsWith("…")).toBe(true);
+    expect(excerpt(null)).toMatch(/No description/);
+  });
+  it("shows the raw location when the region is unknown", () => {
+    expect(locationLabel({ region: "unknown", location: "Somewhere" })).toBe("Somewhere");
+    expect(locationLabel({ region: "uk_remote", location: "Anywhere" })).toBe("Remote (UK)");
+  });
+  it("maps admin rows to board rows using the stored attribution", () => {
+    const row = {
+      ...base,
+      attribution: "Via Example",
+      status: "pending",
+      review_flags: [],
+      fit_score: 80,
+    } as unknown as AdminJob;
+    expect(fromAdminRow(row).source_attribution).toBe("Via Example");
+  });
+});
+
+describe("weekly drafts", () => {
+  it("lists each role with its real apply link and never internal fields", () => {
+    const email = emailDraft(jobs);
+    expect(email).toContain("This Week's Opportunities (3)");
+    expect(email).toContain("Apply: https://example.org/jobs/1");
+    expect(email).toContain("Deadline not stated");
+    expect(email).not.toMatch(/match|fit|score/i);
+    const wa = whatsappDraft(jobs);
+    expect(wa).toContain("*Business Analyst* @ Beta (Manchester)");
+  });
+});
+
+describe("security helpers", () => {
+  it("only allows same-site relative redirects", () => {
+    expect(safeNext("/jobs")).toBe("/jobs");
+    expect(safeNext("//evil.example")).toBe("/");
+    expect(safeNext("/\\evil.example")).toBe("/");
+    expect(safeNext("https://evil.example")).toBe("/");
+    expect(safeNext(undefined, "/login")).toBe("/login");
+  });
+  it("maps permission and session errors to friendly messages", () => {
+    expect(errorMessage({ code: "42501", message: "x" })).toMatch(/permission/);
+    expect(errorMessage({ code: "PGRST301", message: "JWT expired" })).toMatch(
+      /session has expired/,
+    );
+    expect(errorMessage({ code: "22023", message: "Checklist incomplete" })).toBe(
+      "Checklist incomplete",
+    );
+  });
+});
+
+describe("welcome name", () => {
+  it("uses the first word of the profile name", () => {
+    expect(firstName("Tomisin Bamidele")).toBe("Tomisin");
+    expect(firstName("  Ada  ")).toBe("Ada");
+    expect(firstName("")).toBeNull();
+    expect(firstName(null)).toBeNull();
+  });
+});
+
+describe("sorting", () => {
+  const rows = [
+    { ...base, id: "a", relevance_rank: 3, published_at: "2026-12-15T09:00:00Z" },
+    { ...base, id: "b", relevance_rank: 1, published_at: "2026-12-01T09:00:00Z" },
+    { ...base, id: "c", relevance_rank: 2, published_at: "2026-12-10T09:00:00Z" },
+  ];
+  it("orders by relevance rank (1 = best) by default", () => {
+    expect(sortJobs(rows, EMPTY_FILTERS.sort).map((j) => j.id)).toEqual(["b", "c", "a"]);
+  });
+  it("orders by date added, newest first", () => {
+    expect(sortJobs(rows, "Date added").map((j) => j.id)).toEqual(["a", "c", "b"]);
+  });
+  it("does not mutate the input", () => {
+    sortJobs(rows, "Date added");
+    expect(rows.map((j) => j.id)).toEqual(["a", "b", "c"]);
+  });
+});
+
+const NW_CITY_OPTIONS = [
+  "Carlisle",
+  "Chester",
+  "Lancaster",
+  "Liverpool",
+  "Manchester",
+  "Preston",
+  "Salford",
+];
+
+describe("location filter options", () => {
+  it("always offers London, the North West and its seven cities, and Remote (UK)", () => {
+    expect(locationOptions([])).toEqual([
+      "London",
+      "North West England (all)",
+      ...NW_CITY_OPTIONS,
+      "Remote (UK)",
+    ]);
+  });
+  it("adds North West towns and other locations only when a role has them", () => {
+    const o = locationOptions([
+      { region: "unknown", location: "Somewhere" },
+      { region: "north_west", location: "Stockport, Greater Manchester" },
+    ]);
+    expect(o).toContain("Stockport");
+    expect(o).not.toContain("Bolton");
+    expect(o.at(-1)).toBe("Location to confirm");
+  });
+  it("names the North West place and matches it in the filter", () => {
+    const salford = {
+      region: "north_west" as const,
+      location: "MediaCity, Salford, Greater Manchester",
+    };
+    const manc = { region: "north_west" as const, location: "Manchester" };
+    const nw = { region: "north_west" as const, location: "North West England" };
+    expect(northWestPlace(salford)).toBe("Salford");
+    expect(locationLabel(manc)).toBe("Manchester");
+    expect(locationLabel(nw)).toBe("North West England");
+    expect(matchesLocation(salford, "Salford")).toBe(true);
+    expect(matchesLocation(salford, "Manchester")).toBe(false);
+    expect(matchesLocation(nw, "North West England (all)")).toBe(true);
+    expect(matchesLocation({ region: "london", location: "Chester Road, London" }, "Chester")).toBe(
+      false,
+    );
+  });
+});

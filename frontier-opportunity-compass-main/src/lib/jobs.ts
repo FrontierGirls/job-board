@@ -1,0 +1,454 @@
+// Job display + filtering helpers for the Fellow board and admin review.
+// Data comes from Supabase: Fellows read `fellow_jobs` (published, live, public columns only);
+// admins read `jobs` (RLS: admins only). No business rules live here: what Fellows may see,
+// approval rules and expiry are enforced by the database.
+
+import type { FellowJobRow, JobRow, JobStatus, Region } from "@/lib/database.types";
+
+/** Columns the Fellow board reads. Matches the public columns of `fellow_jobs`. */
+export const FELLOW_COLUMNS =
+  "id, title, company, location, region, workplace_type, opportunity_type, seniority, role_family, description, salary, apply_url, posted_at, deadline, eligibility_notes, sponsorship, source_attribution, published_at";
+
+/** Columns the admin review reads from `jobs` (admin-only via RLS). */
+/** Fellow board query: public columns plus the relevance rank (an order, not a score). */
+export const FELLOW_BOARD_COLUMNS = `${FELLOW_COLUMNS}, relevance_rank`;
+
+export const ADMIN_COLUMNS = `${FELLOW_COLUMNS.replace(", source_attribution", "")}, attribution, status, review_flags, fit_score, verification_status, link_status, uk_eligibility, first_seen_at, is_manual, closed_reason, source:sources(name)`;
+
+export type FellowJob = FellowJobRow;
+
+export type AdminJob = Omit<FellowJobRow, "source_attribution" | "relevance_rank"> &
+  Pick<
+    JobRow,
+    | "attribution"
+    | "status"
+    | "review_flags"
+    | "fit_score"
+    | "verification_status"
+    | "link_status"
+    | "uk_eligibility"
+    | "first_seen_at"
+    | "is_manual"
+    | "closed_reason"
+  > & { source: { name: string } | null };
+
+/** A row shown on a card: Fellow rows, plus admin-only fields when the viewer is an admin. */
+export type BoardJob = Omit<FellowJob, "relevance_rank"> & {
+  relevance_rank?: number | undefined;
+} & Partial<Omit<AdminJob, keyof FellowJob>>;
+
+export function fromAdminRow(row: AdminJob): BoardJob {
+  return { ...row, source_attribution: row.attribution };
+}
+
+// ---------------------------------------------------------------- labels
+
+export const REGION_LABELS: Record<string, string> = {
+  london: "London",
+  north_west: "North West England",
+  uk_remote: "Remote (UK)",
+  uk_other: "Elsewhere in the UK",
+  outside_uk: "Outside the UK",
+  unknown: "Location to confirm",
+};
+export const WORKPLACE_LABELS: Record<string, string> = {
+  onsite: "On-site",
+  hybrid: "Hybrid",
+  remote: "Remote",
+  unknown: "Workplace not stated",
+};
+export const OPPORTUNITY_LABELS: Record<string, string> = {
+  job: "Job",
+  internship: "Internship",
+  placement: "Placement",
+  fellowship: "Fellowship",
+  contract: "Contract",
+  freelance: "Freelance",
+  apprenticeship: "Apprenticeship",
+  graduate: "Graduate scheme",
+};
+export const SENIORITY_LABELS: Record<string, string> = {
+  entry: "Entry level",
+  junior: "Junior",
+  mid: "Mid level",
+  senior: "Senior",
+  unknown: "Level not stated",
+};
+export const SPONSORSHIP_LABELS: Record<string, string> = {
+  offered: "Visa sponsorship offered",
+  not_offered: "No visa sponsorship",
+  unknown: "Sponsorship not stated",
+};
+export const UK_ELIGIBILITY_LABELS: Record<string, string> = {
+  yes: "UK applicants eligible",
+  no: "Not open to UK applicants",
+  unknown: "UK eligibility unclear",
+};
+export const STATUS_LABELS: Record<JobStatus, string> = {
+  pending: "Pending Review",
+  published: "Published",
+  rejected: "Rejected",
+  archived: "Archived",
+  expired: "Expired",
+};
+export const FLAG_LABELS: Record<string, string> = {
+  unknown_posting_date: "Posting date unknown",
+  unknown_deadline: "No closing date",
+  uk_eligibility_unclear: "UK eligibility unclear",
+  location_unclear: "Location unclear",
+  possible_duplicate: "Possible duplicate",
+  link_unverified: "Link not verified",
+  link_broken: "Link broken",
+};
+
+export const CHECKLIST = [
+  {
+    key: "employer_legitimate",
+    label: "Employer is legitimate",
+    help: "Real organisation with a credible website or careers page.",
+  },
+  {
+    key: "application_link_works",
+    label: "Application link works",
+    help: "The link reaches the live advert or application form.",
+  },
+  {
+    key: "role_is_live",
+    label: "Role is still open",
+    help: "The advert is live and accepting applications.",
+  },
+  {
+    key: "deadline_valid",
+    label: "Closing date is valid",
+    help: "At least 7 days away, or no deadline stated (mark uncertain and note it).",
+  },
+  {
+    key: "uk_eligible",
+    label: "Open to UK-based applicants",
+    help: "London, North West England, or remote with UK eligibility confirmed.",
+  },
+] as const;
+export type ChecklistKey = (typeof CHECKLIST)[number]["key"];
+
+export function label(
+  map: Record<string, string>,
+  value: string | null | undefined,
+  fallback = "—",
+): string {
+  if (!value) return fallback;
+  return map[value] ?? value;
+}
+
+// ---------------------------------------------------------------- dates
+
+const dateFmt = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "Europe/London",
+});
+
+export function formatDate(value: string | null | undefined): string {
+  if (!value) return "—";
+  const d = new Date(value.length === 10 ? `${value}T12:00:00Z` : value);
+  return Number.isNaN(d.getTime()) ? "—" : dateFmt.format(d);
+}
+
+/** Whole days from today (UTC) until a YYYY-MM-DD date; negative once passed; null if unknown. */
+export function daysUntil(value: string | null | undefined, now: Date = new Date()): number | null {
+  if (!value) return null;
+  const target = Date.parse(`${value.slice(0, 10)}T00:00:00Z`);
+  const today = Date.parse(`${now.toISOString().slice(0, 10)}T00:00:00Z`);
+  return Number.isNaN(target) ? null : Math.round((target - today) / 86_400_000);
+}
+
+/** "Expiring soon" = live deadline within 10 days. */
+export const isExpiringSoon = (j: Pick<BoardJob, "deadline">, now?: Date) => {
+  const d = daysUntil(j.deadline, now);
+  return d !== null && d >= 0 && d <= 10;
+};
+
+export type DeadlineFilter = "Expiring Soon" | "7+ Days Left" | "Missing Deadline" | "Expired";
+export const DEADLINES: DeadlineFilter[] = [
+  "Expiring Soon",
+  "7+ Days Left",
+  "Missing Deadline",
+  "Expired",
+];
+
+function matchesDeadline(j: BoardJob, f: string, now?: Date): boolean {
+  const d = daysUntil(j.deadline, now);
+  switch (f) {
+    case "Expiring Soon":
+      return isExpiringSoon(j, now);
+    case "7+ Days Left":
+      return d !== null && d >= 7;
+    case "Missing Deadline":
+      return d === null;
+    case "Expired":
+      return d !== null && d < 0;
+    default:
+      return true;
+  }
+}
+
+// ---------------------------------------------------------------- display helpers
+
+/** Short summary for cards and drafts: the start of the description (FR09 AI summaries are deferred). */
+export function excerpt(text: string | null | undefined, max = 240): string {
+  const clean = (text ?? "").replace(/\s+/g, " ").trim();
+  if (!clean) return "No description provided. Open the advert for full details.";
+  if (clean.length <= max) return clean;
+  const cut = clean.slice(0, max);
+  return `${cut.slice(0, Math.max(cut.lastIndexOf(" "), max - 20))}…`;
+}
+
+// ---------------------------------------------------------------- North West places
+
+/**
+ * North West England places shown in the Location filter. The seven cities are always offered;
+ * the large towns appear when a role is there. More specific places are listed before Manchester so
+ * "Salford, Greater Manchester" is Salford. Matched against the role's stated location.
+ */
+const NW_CITIES: [string, string[]][] = [
+  ["Salford", ["salford", "media city", "mediacity", "salford quays"]],
+  ["Liverpool", ["liverpool"]],
+  ["Preston", ["preston"]],
+  ["Lancaster", ["lancaster"]],
+  ["Chester", ["chester"]],
+  ["Carlisle", ["carlisle"]],
+  ["Manchester", ["manchester"]],
+];
+const NW_TOWNS: [string, string[]][] = [
+  ["Altrincham", ["altrincham"]],
+  ["Barrow-in-Furness", ["barrow in furness"]],
+  ["Blackburn", ["blackburn"]],
+  ["Blackpool", ["blackpool"]],
+  ["Bolton", ["bolton"]],
+  ["Burnley", ["burnley"]],
+  ["Bury", ["bury"]],
+  ["Chorley", ["chorley"]],
+  ["Crewe", ["crewe"]],
+  ["Kendal", ["kendal"]],
+  ["Macclesfield", ["macclesfield"]],
+  ["Oldham", ["oldham"]],
+  ["Rochdale", ["rochdale"]],
+  ["Runcorn", ["runcorn"]],
+  ["Southport", ["southport"]],
+  ["St Helens", ["st helens", "saint helens"]],
+  ["Stockport", ["stockport"]],
+  ["Trafford", ["trafford", "trafford park", "old trafford"]],
+  ["Warrington", ["warrington"]],
+  ["Widnes", ["widnes"]],
+  ["Wigan", ["wigan"]],
+  ["Wilmslow", ["wilmslow"]],
+  ["Wirral", ["wirral", "birkenhead", "wallasey"]],
+];
+/** Matching order: towns and specific cities first, Manchester last. */
+const NW_MATCH_ORDER = [...NW_TOWNS, ...NW_CITIES];
+export const NW_ALL = "North West England (all)";
+
+const normPlace = (text: string) =>
+  ` ${text
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()} `;
+
+/** The North West city or town a role is in, if its region is North West and the place is named. */
+export function northWestPlace(j: Pick<BoardJob, "region" | "location">): string | null {
+  if (j.region !== "north_west" || !j.location) return null;
+  const t = normPlace(j.location);
+  for (const [name, terms] of NW_MATCH_ORDER)
+    if (terms.some((term) => t.includes(normPlace(term)))) return name;
+  return null;
+}
+
+export const locationLabel = (j: Pick<BoardJob, "region" | "location">) =>
+  j.region === "unknown" && j.location
+    ? j.location
+    : (northWestPlace(j) ?? label(REGION_LABELS, j.region));
+
+export const eligibilitySummary = (j: Pick<BoardJob, "seniority" | "workplace_type">) =>
+  `${label(SENIORITY_LABELS, j.seniority)} • ${label(WORKPLACE_LABELS, j.workplace_type)}`;
+
+// ---------------------------------------------------------------- filters
+
+export interface Filters {
+  q: string;
+  family: string;
+  location: string;
+  type: string;
+  workplace: string;
+  deadline: string;
+  status: string;
+  sort: string;
+}
+export const EMPTY_FILTERS: Filters = {
+  q: "",
+  family: "All",
+  location: "All",
+  type: "All",
+  workplace: "All",
+  deadline: "All",
+  status: "All",
+  sort: "Most relevant",
+};
+
+export interface FilterOptions {
+  family: string[];
+  location: string[];
+  type: string[];
+  workplace: string[];
+  status: string[];
+}
+
+/** Options shown in the filter menus, built from the roles actually loaded (labels, sorted). */
+const EXTRA_LOCATIONS: Region[] = ["uk_other", "unknown", "outside_uk"];
+
+/**
+ * Location filter options: London, North West England and Remote (UK) always; anything else only
+ * when a role actually has it (e.g. "Location to confirm" in the admin review queue).
+ */
+export function locationOptions(jobs: Pick<BoardJob, "region" | "location">[]): string[] {
+  const present = new Set(jobs.map((j) => j.region));
+  const towns = new Set(jobs.map(northWestPlace));
+  const cities = [...NW_CITIES.map(([n]) => n)].sort();
+  return [
+    label(REGION_LABELS, "london"),
+    NW_ALL,
+    ...cities,
+    ...NW_TOWNS.map(([n]) => n).filter((n) => towns.has(n)),
+    label(REGION_LABELS, "uk_remote"),
+    ...EXTRA_LOCATIONS.filter((r) => present.has(r)).map((r) => label(REGION_LABELS, r)),
+  ];
+}
+
+/** Whether a role matches the chosen Location option (a region, "North West England (all)" or a place). */
+export function matchesLocation(j: Pick<BoardJob, "region" | "location">, option: string): boolean {
+  if (option === "All") return true;
+  if (option === NW_ALL) return j.region === "north_west";
+  if (NW_MATCH_ORDER.some(([n]) => n === option)) return northWestPlace(j) === option;
+  return label(REGION_LABELS, j.region) === option;
+}
+
+export function filterOptions(jobs: BoardJob[]): FilterOptions {
+  const uniq = (xs: (string | null | undefined)[]) =>
+    Array.from(new Set(xs.filter((x): x is string => !!x))).sort();
+  return {
+    family: uniq(jobs.map((j) => j.role_family)),
+    location: locationOptions(jobs),
+    type: uniq(jobs.map((j) => label(OPPORTUNITY_LABELS, j.opportunity_type))),
+    workplace: uniq(jobs.map((j) => label(WORKPLACE_LABELS, j.workplace_type))),
+    status: uniq(jobs.map((j) => (j.status ? STATUS_LABELS[j.status] : null))),
+  };
+}
+
+// ---------------------------------------------------------------- sorting
+
+export type SortOption = "Most relevant" | "Date added";
+export const SORT_OPTIONS: SortOption[] = ["Most relevant", "Date added"];
+
+const addedAt = (j: BoardJob) => Date.parse(j.published_at ?? j.posted_at ?? "") || 0;
+
+/**
+ * "Most relevant" uses the database's relevance_rank (1 = best); "Date added" is when the role was
+ * published to the board, newest first. Returns a new array.
+ */
+export function sortJobs(jobs: BoardJob[], sort: string): BoardJob[] {
+  const byDate = (a: BoardJob, b: BoardJob) => addedAt(b) - addedAt(a);
+  if (sort === "Date added") return [...jobs].sort(byDate);
+  return [...jobs].sort(
+    (a, b) =>
+      (a.relevance_rank ?? Number.MAX_SAFE_INTEGER) -
+        (b.relevance_rank ?? Number.MAX_SAFE_INTEGER) || byDate(a, b),
+  );
+}
+
+// ---------------------------------------------------------------- search as you type
+
+const fold = (text: string) =>
+  text
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+const words = (text: string) =>
+  fold(text)
+    .split(/[^a-z0-9£]+/)
+    .filter(Boolean);
+
+/**
+ * Where a search matches a role, best first: 0 = the title starts with what was typed, 1 = every typed word starts
+ * a word of the title, 2 = company, 3 = location or category. `null` = no match.
+ * Each typed word must start a word ("a" finds "AI Analyst", "Automation…", not every role with an "a" in it).
+ * Descriptions are not searched: every extra letter can then only narrow the list, never widen it.
+ */
+export function searchRank(job: BoardJob, query: string): number | null {
+  const typed = words(query);
+  if (typed.length === 0) return 0;
+  const title = fold(job.title).trim();
+  if (title.startsWith(fold(query).trim())) return 0;
+  const fields: [number, string[]][] = [
+    [1, words(job.title)],
+    [2, words(job.company ?? "")],
+    [
+      3,
+      [...words(job.location ?? ""), ...words(locationLabel(job)), ...words(job.role_family ?? "")],
+    ],
+  ];
+  let rank = 0;
+  for (const t of typed) {
+    const hit = fields.find(([, ws]) => ws.some((w) => w.startsWith(t)));
+    if (!hit) return null;
+    rank = Math.max(rank, hit[0]);
+  }
+  return rank;
+}
+
+/** Best search matches first; keeps the existing order (date, relevance, status) within each group. */
+export function rankBySearch(jobs: BoardJob[], query: string): BoardJob[] {
+  if (!query.trim()) return jobs;
+  return jobs
+    .map((job, i) => ({ job, i, r: searchRank(job, query) ?? 99 }))
+    .sort((a, b) => a.r - b.r || a.i - b.i)
+    .map((x) => x.job);
+}
+
+export function filterJobs(jobs: BoardJob[], f: Filters, now?: Date): BoardJob[] {
+  return jobs.filter(
+    (j) =>
+      searchRank(j, f.q) !== null &&
+      (f.family === "All" || j.role_family === f.family) &&
+      matchesLocation(j, f.location) &&
+      (f.type === "All" || label(OPPORTUNITY_LABELS, j.opportunity_type) === f.type) &&
+      (f.workplace === "All" || label(WORKPLACE_LABELS, j.workplace_type) === f.workplace) &&
+      (f.deadline === "All" || matchesDeadline(j, f.deadline, now)) &&
+      (f.status === "All" || (j.status !== undefined && STATUS_LABELS[j.status] === f.status)),
+  );
+}
+
+// ---------------------------------------------------------------- weekly drafts
+
+const deadlineText = (j: Pick<BoardJob, "deadline">) =>
+  j.deadline ? `Closes ${formatDate(j.deadline)}` : "Deadline not stated";
+const typeText = (j: Pick<BoardJob, "opportunity_type">) =>
+  label(OPPORTUNITY_LABELS, j.opportunity_type);
+const companyText = (j: Pick<BoardJob, "company">) => j.company ?? "Employer not stated";
+
+export function emailDraft(jobs: FellowJob[]): string {
+  const lines = jobs.map(
+    (j, i) =>
+      `${i + 1}. ${j.title} — ${companyText(j)}\n   ${locationLabel(j)} · ${typeText(j)} · ${j.salary ?? "Salary not stated"} · ${deadlineText(j)}\n   ${excerpt(j.description, 200)}\n   Apply: ${j.apply_url}`,
+  );
+  return `Subject: Frontier Jobs — This Week's Opportunities (${jobs.length})\n\nHi Fellows,\n\nHere are this week's hand-reviewed tech opportunities from across the UK:\n\n${lines.join("\n\n")}\n\nAs always, check eligibility on each listing before applying. Reply to this email if you'd like support with an application.\n\nBest wishes,\nThe Women into Frontier Tech team`;
+}
+
+export function whatsappDraft(jobs: FellowJob[]): string {
+  return `*Frontier Jobs — this week* 🚀\n\n${jobs
+    .map(
+      (j) =>
+        `• *${j.title}* @ ${companyText(j)} (${locationLabel(j)}) — ${j.salary ?? "Salary not stated"} — ${deadlineText(j)}\n  ${j.apply_url}`,
+    )
+    .join("\n")}\n\nCheck eligibility before applying. Good luck! 💛`;
+}

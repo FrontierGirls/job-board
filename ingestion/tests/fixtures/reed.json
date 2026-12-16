@@ -1,0 +1,32 @@
+{
+  "totalResults": 2,
+  "results": [
+    {
+      "jobId": 51000001,
+      "employerName": "Mersey Tech",
+      "jobTitle": "Project Coordinator",
+      "locationName": "Liverpool",
+      "minimumSalary": 26000,
+      "maximumSalary": 29000,
+      "currency": "GBP",
+      "expirationDate": "04/01/2027",
+      "date": "10/12/2026",
+      "jobDescription": "Coordinate digital transformation projects across the business...",
+      "applications": 4,
+      "jobUrl": "https://www.reed.co.uk/jobs/project-coordinator/51000001"
+    },
+    {
+      "jobId": 51000002,
+      "employerName": "Closing Soon Ltd",
+      "jobTitle": "Data Analyst",
+      "locationName": "London",
+      "minimumSalary": null,
+      "maximumSalary": null,
+      "currency": null,
+      "expirationDate": "17/12/2026",
+      "date": "13/12/2026",
+      "jobDescription": "Analyse data.",
+      "jobUrl": "https://www.reed.co.uk/jobs/data-analyst/51000002"
+    }
+  ]
+}

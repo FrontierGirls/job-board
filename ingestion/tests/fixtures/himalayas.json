@@ -1,0 +1,47 @@
+{
+  "totalCount": 2,
+  "offset": 0,
+  "limit": 20,
+  "jobs": [
+    {
+      "guid": "https://himalayas.app/companies/acme/jobs/ai-operations-analyst",
+      "title": "AI Operations Analyst",
+      "excerpt": "Run our AI ops",
+      "companyName": "Acme AI",
+      "employmentType": "Full Time",
+      "minSalary": 50000,
+      "maxSalary": 65000,
+      "currency": "GBP",
+      "seniority": [
+        "Mid-level"
+      ],
+      "locationRestrictions": [
+        "United Kingdom",
+        "Ireland"
+      ],
+      "categories": [
+        "Operations"
+      ],
+      "description": "<p>Operate AI systems. 3+ years of experience required.</p>",
+      "pubDate": 1797152400,
+      "expiryDate": 1802422800,
+      "applicationLink": "https://himalayas.app/companies/acme/jobs/ai-operations-analyst"
+    },
+    {
+      "guid": "https://himalayas.app/companies/eu/jobs/product-analyst",
+      "title": "Product Analyst",
+      "companyName": "EU Co",
+      "employmentType": "Full Time",
+      "seniority": [
+        "Entry-level"
+      ],
+      "locationRestrictions": [
+        "Europe"
+      ],
+      "description": "<p>Analyse product usage.</p>",
+      "pubDate": 1797066000,
+      "expiryDate": 1799830800,
+      "applicationLink": "https://himalayas.app/companies/eu/jobs/product-analyst"
+    }
+  ]
+}

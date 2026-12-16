@@ -1,0 +1,120 @@
+from datetime import date, timedelta
+
+from conftest import NOW, load
+
+from frontier_ingest.connectors.ats import parse_greenhouse
+from frontier_ingest.connectors.remote_boards import parse_himalayas, parse_remotive, parse_wwr
+from frontier_ingest.connectors.search_apis import parse_adzuna, parse_reed
+from frontier_ingest.filters import Settings, evaluate
+from frontier_ingest.models import RawJob, Source
+
+SRC = Source("src-1", "test", "Test", "test", {}, "Jobs by Test")
+SETTINGS = Settings()
+
+
+def decide(job, families):
+    return evaluate(job, families, SETTINGS, SRC, NOW)
+
+
+def raw(**kw) -> RawJob:
+    base = dict(source_job_id="1", title="Business Analyst", apply_url="https://x.example/1",
+                location="London", posted_at=NOW - timedelta(days=2))
+    base.update(kw)
+    return RawJob(**base)
+
+
+def test_keeps_matching_london_role_and_flags_unknown_deadline(families):
+    d = decide(raw(), families)
+    assert d.keep
+    assert d.job.region == "london"
+    assert d.job.review_flags == ["unknown_deadline"]
+    assert d.job.attribution == "Jobs by Test"
+    assert 0 <= d.job.fit_score <= 100
+
+
+def test_drop_reasons(families):
+    assert decide(raw(title="Software Engineer"), families).reason == "role_family_not_matched"
+    assert decide(raw(title="Senior Business Analyst"), families).reason == "too_senior"
+    assert decide(raw(location="Birmingham"), families).reason == "uk_outside_target_regions"
+    assert decide(raw(location="Berlin, Germany"), families).reason == "outside_uk"
+    assert decide(raw(posted_at=NOW - timedelta(days=19)), families).reason == "too_old"
+    assert decide(raw(deadline=NOW.date() + timedelta(days=6)), families).reason == "deadline_too_soon"
+    assert decide(raw(apply_url="mailto:jobs@x.example"), families).reason == "missing_title_or_link"
+    assert decide(raw(remote=True, eligible_locations=["USA Only"], location="USA Only"), families).reason == "outside_uk"
+
+
+def test_boundaries(families):
+    assert decide(raw(posted_at=NOW - timedelta(days=18) + timedelta(minutes=1)), families).keep
+    assert decide(raw(deadline=NOW.date() + timedelta(days=7)), families).keep
+
+
+def test_unknowns_are_flagged_not_invented(families):
+    d = decide(raw(posted_at=None, location="Remote", remote=True, eligible_locations=["Europe"]), families)
+    assert d.keep
+    assert set(d.job.review_flags) == {"unknown_posting_date", "unknown_deadline", "uk_eligibility_unclear"}
+    assert d.job.posted_at is None and d.job.deadline is None
+    assert d.job.uk_eligibility == "unknown"
+    d = decide(raw(location=None), families)
+    assert "location_unclear" in d.job.review_flags
+
+
+def test_fixture_end_to_end(families):
+    adz = {j.source_job_id: decide(j, families) for j in parse_adzuna(load("adzuna.json"))}
+    assert adz["4870001"].keep and adz["4870001"].job.sponsorship == "not_offered"
+    assert adz["4870001"].job.workplace_type == "hybrid"
+    assert adz["4870002"].keep and adz["4870002"].job.region == "north_west"
+    assert adz["4870003"].reason == "too_senior"
+
+    reed = {j.source_job_id: decide(j, families) for j in parse_reed(load("reed.json"))}
+    assert reed["51000001"].keep and reed["51000001"].job.deadline == date(2027, 1, 4)
+    assert reed["51000002"].reason == "deadline_too_soon"
+
+    him = {j.title: decide(j, families) for j in parse_himalayas(load("himalayas.json"))}
+    assert him["AI Operations Analyst"].keep and him["AI Operations Analyst"].job.region == "uk_remote"
+    assert him["Product Analyst"].keep and "uk_eligibility_unclear" in him["Product Analyst"].job.review_flags
+
+    rem = {j.title: decide(j, families) for j in parse_remotive(load("remotive.json"))}
+    assert rem["Customer Success Associate"].keep
+    assert rem["Data Analyst"].reason == "outside_uk"
+    assert rem["Junior Product Manager"].reason == "too_old"
+
+    wwr = {j.title: decide(j, families) for j in parse_wwr(load("weworkremotely.xml"))}
+    assert wwr["AI Enablement Specialist"].keep
+    assert wwr["Business Systems Analyst"].reason == "outside_uk"
+
+    gh = {j.title: decide(j, families) for j in parse_greenhouse(load("greenhouse.json"), "Acme")}
+    dta = gh["Digital Transformation Analyst"]
+    assert dta.keep and dta.job.sponsorship == "offered" and dta.job.employer_verified_hint == "employer_ats"
+    assert "unknown_posting_date" in gh["Business Analyst"].job.review_flags
+    assert gh["Software Engineer"].reason == "role_family_not_matched"
+
+
+def test_score_orders_core_fresh_roles_higher(families):
+    core = decide(raw(title="AI Implementation Analyst", description="AI adoption and automation"), families).job
+    weak = decide(raw(title="Data Analyst - Marketing", posted_at=None), families).job
+    assert core.fit_score > weak.fit_score
+
+
+def test_admin_region_and_type_settings(families):
+    # Defaults are the agreed criteria.
+    assert Settings().target_regions == ("london", "north_west", "uk_remote")
+    # Admin adds the rest of the UK: Birmingham is kept; outside the UK still never is.
+    wider = Settings.from_rows([{"key": "target_regions", "value": ["london", "north_west", "uk_remote", "uk_other"]}])
+    assert evaluate(raw(location="Birmingham"), families, wider, SRC, NOW).keep
+    assert evaluate(raw(location="Berlin, Germany"), families, wider, SRC, NOW).reason == "outside_uk"
+    # Admin narrows to the North West only.
+    nw = Settings.from_rows([{"key": "target_regions", "value": ["north_west"]}])
+    assert evaluate(raw(location="London"), families, nw, SRC, NOW).reason == "uk_outside_target_regions"
+    assert evaluate(raw(location="Manchester"), families, nw, SRC, NOW).keep
+    # Unclear locations still go to review whatever is selected.
+    assert evaluate(raw(location=None), families, nw, SRC, NOW).keep
+    # A bad stored value can never widen the criteria (outside_uk ignored; empty keeps defaults).
+    assert Settings.from_rows([{"key": "target_regions", "value": ["outside_uk"]}]).target_regions == \
+        ("london", "north_west", "uk_remote")
+    assert Settings.from_rows([{"key": "target_regions", "value": []}]).target_regions == \
+        ("london", "north_west", "uk_remote")
+    # Opportunity types.
+    jobs_only = Settings.from_rows([{"key": "opportunity_types", "value": ["job"]}])
+    assert evaluate(raw(title="Business Analyst Intern"), families, jobs_only, SRC, NOW).reason == \
+        "opportunity_type_not_selected"
+    assert evaluate(raw(), families, jobs_only, SRC, NOW).keep
