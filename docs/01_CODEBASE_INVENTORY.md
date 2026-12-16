@@ -1,17 +1,17 @@
 # 01 · Codebase inventory
 
-Audit date: 15 Dec 2026 · Auditor: Claude Code (read-only audit; nothing implemented, refactored or deleted)
+Audit date: 15 Dec 2026 · Read-only audit ( nothing implemented, refactored or deleted)
 Project root: `frontier-job-board/`
 
 ## 0. Headline findings about the repository itself
 
 | # | Finding | Why it matters |
 |---|---|---|
-| R1 | **The Git repository root is the user's home directory (`/Users/admin`), not this project.** `git rev-parse --show-toplevel` → `/Users/admin`. Branch `master`, **no commits**, no remote. | `git add -A` from the wrong folder would stage the whole home directory (`.ssh/`, `.zsh_history`, `.claude.json`, notebooks). The project has never been version-controlled. Create a project-level repository before any further work (see `07_IMPLEMENTATION_PLAN.md`, task P1-01). |
+| R1 | **The Git repository root is the user's home directory (`/Users/admin`), not this project.** `git rev-parse --show-toplevel` → `/Users/admin`. Branch `master`, **no commits**, no remote. | `git add -A` from the wrong folder would stage the whole home directory (`.ssh/`, `.zsh_history`, app config files, notebooks). The project has never been version-controlled. Create a project-level repository before any further work (see `07_IMPLEMENTATION_PLAN.md`, task P1-01). |
 | R2 | **The only matching GitHub repository (`bami25/gt-jobs-agent`) is empty, public and has no Actions secrets.** | The brief says "GitHub has already been configured". Locally there is no evidence of it: no remote, no pushed code, no secrets. The discovery workflow and the `trigger-discovery` Edge Function cannot work until code and secrets are in place. |
 | R3 | **No Supabase project is linked.** There is no `supabase/.temp/project-ref`, no `.env`/`.env.local`, and the Supabase CLI is not installed. | The brief says "Supabase has already been configured". Nothing in the repository connects to a live project, so the migrations have **never been applied to a real database** as far as the code shows. |
 | R4 | **There are two frontends.** `frontier-opportunity-compass-main/` (Lovable export, TanStack Start) and `web/` (Next.js 16 "fallback frontend" generated on 14 Dec 2026 together with the backend). | The brief asks to integrate the Lovable frontend. The requirements workbook names a Next.js frontend and a replaceable "Ruby's frontend". Which frontend is the production UI is an open decision (see `05_ARCHITECTURE.md` §4). |
-| R5 | **The backend, ingestion engine, Edge Functions, workflows and `web/` were all generated in one pass on 14 Dec 2026** (root `CLAUDE.md`: "This codebase was generated in one pass outside the existing repository"). | They are internally consistent and their offline tests pass, but none of it has run against real services. Treat it as "built, offline-tested, never deployed". |
+| R5 | **The backend, ingestion engine, Edge Functions, workflows and `web/` were all built together on 14 Dec 2026**, outside the existing repository (developer guide). | They are internally consistent and their offline tests pass, but none of it has run against real services. Treat it as "built, offline-tested, never deployed". |
 | R6 | The brief names `Frontier_Job_Board_Updated_Requirements.csv`; the actual file is **`docs/requirements/Frontier_Job_Board_Updated_Requirements.xlsx`** (three sheets: Business Details, System Requirement, Scope Decisions). | That workbook was used as the source of truth. |
 
 ## 1. Directory tree
@@ -26,7 +26,7 @@ frontier-job-board/
 │   └── discovery.yml                          Weekly + manual + admin-triggered discovery run
 ├── .gitignore
 ├── .vscode/settings.json                      Editor file-exclusion settings (user-specific)
-├── CLAUDE.md                                  Project rules for Claude Code / developers (updated by this audit ✱)
+├── docs/DEVELOPER_GUIDE.md                    Project rules for developers (updated by this audit ✱)
 ├── IMPLEMENTATION_STATUS.md                   ✱ created by this audit
 ├── README.md
 ├── docs/
@@ -70,7 +70,7 @@ frontier-job-board/
 │   └── tests/{harness.mjs, security.test.mjs, package.json, package-lock.json}
 │       └── node_modules/                      ✱ installed by this audit (ignored)
 └── web/                                       NEXT.JS 16 FALLBACK FRONTEND
-    ├── .env.example  .gitignore  AGENTS.md  CLAUDE.md  README.md
+    ├── .env.example  .gitignore  AGENTS.md  README.md
     ├── eslint.config.mjs  next.config.ts  package.json  package-lock.json  tsconfig.json
     ├── public/ (empty)
     ├── node_modules/  .next/  next-env.d.ts   ✱ created by this audit's install/build (ignored)
@@ -161,7 +161,7 @@ Legend. **Layer**: FE = frontend, BE = backend/ingestion, DB = database, AUTH, A
 | `connectors/remote_boards.py` | Arbeitnow, Himalayas (`expiryDate` deliberately not a deadline), Remotive, Remote OK (skips legal notice), We Work Remotely RSS. | | Complete; **live-tested in this audit (all 5 fetched)** | Retain |
 | `connectors/search_apis.py` | Adzuna (discards predicted salaries, 2.5 s pacing) and Reed (Basic auth, **`expirationDate` stored as deadline**). | | Complete; **not live-tested (no keys)** | Retain; validate Reed deadline semantics |
 | `connectors/__init__.py` | Registry of 11 connectors. | `REGISTRY` | Complete | Retain |
-| `tests/test_*.py`, `conftest.py`, `fixtures/*` | 34 test functions → **95 test cases** (parametrised). Fixtures were **written from documentation, not captured responses** (root `CLAUDE.md`). | | Complete; **95/95 pass** | Replace fixtures with trimmed real responses |
+| `tests/test_*.py`, `conftest.py`, `fixtures/*` | 34 test functions → **95 test cases** (parametrised). Fixtures were **written from documentation, not captured responses** (developer guide). | | Complete; **95/95 pass** | Replace fixtures with trimmed real responses |
 
 ### 2.4 Next.js fallback frontend: `web/`
 
@@ -172,7 +172,7 @@ All pages are server-rendered per request. Data comes **only** from Supabase (an
 | `package.json`, `package-lock.json` | Next 16.5.1, React 19.3.1, `@supabase/ssr`, `@supabase/supabase-js`, Tailwind 4.3.3, ESLint 10. | Complete | Retain |
 | `.env.example` | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (warns never to add service key). | Complete | Retain |
 | `next.config.ts` | Security headers (X-Frame-Options DENY, nosniff, Referrer-Policy, Permissions-Policy). No CSP. | Complete | Modify later (add CSP) |
-| `AGENTS.md`, `CLAUDE.md`, `README.md` | Next.js 16 agent notes. | Complete | Retain |
+| `AGENTS.md`, `README.md` | Next.js 16 agent notes. | Complete | Retain |
 | `src/proxy.ts`, `lib/supabase/proxy.ts` | Session refresh + redirect signed-out users to `/login` (convenience only). | Complete | Retain |
 | `lib/supabase/{client,server,env}.ts` | Browser/server Supabase clients. | Complete | Retain |
 | `lib/auth.ts` | `getCurrentUser` (verified claims + profile), `requireUser`, `requireAdmin`. | Complete | Retain |
@@ -193,7 +193,7 @@ All pages are server-rendered per request. Data comes **only** from Supabase (an
 | `.github/workflows/ci.yml` | Three jobs: pytest, PGlite DB tests, web lint/typecheck/build. **Does not test the Lovable frontend.** | Complete; never run | Modify (add Lovable job if adopted) |
 | `.gitignore` | Ignores env files, node_modules, build output, Python caches, `.vscode/*`. | Complete | Retain |
 | `.vscode/settings.json` | User editor preferences (hides `tsconfig.json` files, Retool entries). Ignored by `.gitignore`. | User-specific | Retain locally |
-| `README.md`, `CLAUDE.md`, `docs/*.md` | Overview, engineering rules, setup, operations, contract, acceptance tests. Pre-existing docs describe `web/` as the UI and do not mention the Lovable frontend. They mark FR07/FR20 "out of scope", which contradicts the workbook ("Should have (proposed)", client confirmation pending). | Complete for `web/`; **out of date for the Lovable decision** | Modify |
+| `README.md`, `docs/*.md` | Overview, engineering rules, setup, operations, contract, acceptance tests. Pre-existing docs describe `web/` as the UI and do not mention the Lovable frontend. They mark FR07/FR20 "out of scope", which contradicts the workbook ("Should have (proposed)", client confirmation pending). | Complete for `web/`; **out of date for the Lovable decision** | Modify |
 
 ## 3. Redundancy and overlap
 

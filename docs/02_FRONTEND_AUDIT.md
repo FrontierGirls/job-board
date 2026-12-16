@@ -93,7 +93,7 @@ Method: code reading of every handler, plus running the dev server and fetching 
 | Mock data | **None.** |
 | Brand | **Temporary** purple tokens and an "F" wordmark (`globals.css`, `components/brand.tsx`) |
 | Weekly summaries | **Not implemented** (the docs call FR07/FR20 out of scope) |
-| Verified end to end? | **No.** No Supabase project was available, so the pages have not run against real data in this audit. Root `CLAUDE.md` says they were checked against a mock API when generated. |
+| Verified end to end? | **No.** No Supabase project was available, so the pages have not run against real data in this audit. The developer guide says they were checked against a mock API when generated. |
 
 ---
 

@@ -2,7 +2,7 @@
 
 **Short answer:** a substantial backend **is present in this directory**. It has a Supabase schema with RLS, an admin and ingestion API in SQL, a Python discovery engine with 11 connectors, two Edge Functions, and GitHub Actions workflows. It is well tested **offline** (116 automated tests pass). It has **never been deployed or run against a real Supabase project**, and the GitHub repository it would run from is empty. It is not connected to the Lovable frontend in any way.
 
-No other backend repository is needed for the MVP. Root `CLAUDE.md` mentions a possible earlier "existing Python ingestion engine" in the original repository. None was found locally, and the only matching GitHub repo (`bami25/gt-jobs-agent`) is empty. If an earlier engine exists elsewhere, ask its owner for it and compare (§9).
+No other backend repository is needed for the MVP. The developer guide mentions a possible earlier "existing Python ingestion engine" in the original repository. None was found locally, and the only matching GitHub repo (`bami25/gt-jobs-agent`) is empty. If an earlier engine exists elsewhere, ask its owner for it and compare (§9).
 
 ## 1. Component status
 
@@ -100,4 +100,4 @@ The backend code satisfies most of the Must-have functional requirements **at th
 
 ## 9. If an earlier ingestion engine exists
 
-Root `CLAUDE.md` says to compare any earlier connectors with `ingestion/frontier_ingest/connectors/` and keep whichever matches live API responses better. No such code is present here. Ask the team whether a previous Notion-era engine exists, and which repository it lives in.
+The developer guide says to compare any earlier connectors with `ingestion/frontier_ingest/connectors/` and keep whichever matches live API responses better. No such code is present here. Ask the team whether a previous Notion-era engine exists, and which repository it lives in.

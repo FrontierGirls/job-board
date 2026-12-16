@@ -1,7 +1,7 @@
 # Frontier Job Board: web (fallback frontend)
 
 Next.js 16 + Tailwind 4. Fellow job board (`/jobs`) and admin portal (`/admin`) on top of the shared Supabase backend.
-This app holds no business rules or secrets; see `../docs/BACKEND_CONTRACT.md` and `../CLAUDE.md`.
+This app holds no business rules or secrets; see `../docs/BACKEND_CONTRACT.md` and `../docs/DEVELOPER_GUIDE.md`.
 
 ```bash
 cp .env.example .env.local   # NEXT_PUBLIC_SUPABASE_URL + NEXT_PUBLIC_SUPABASE_ANON_KEY

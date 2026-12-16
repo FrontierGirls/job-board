@@ -152,7 +152,7 @@ Using a separate Supabase project for development is recommended; `supabase db p
 | "GitHub is not configured" when running discovery | Set `GITHUB_TOKEN` and `GITHUB_REPO` (step 4), or start the workflow from the Actions tab meanwhile. |
 | Invitations not arriving | Check SMTP settings and the provider's logs; Supabase → Authentication → Logs. |
 | Someone is locked out | People page → Restore access; or they use "Forgotten your password?". |
-| A source changed its API | Disable it on the Sources page so the rest keep running, then fix its connector (see CLAUDE.md). |
+| A source changed its API | Disable it on the Sources page so the rest keep running, then fix its connector (see docs/DEVELOPER_GUIDE.md). |
 | Lost the last admin | SQL Editor: `update public.profiles set role = 'admin', status = 'active' where email = '...';` |
 | Bad data in a job | Edit it on the job page; edited fields are locked against future runs. |
 | Database restore | Supabase → Database → Backups (daily backups on paid plans). On Free, export important tables periodically (Table Editor → Export CSV). |

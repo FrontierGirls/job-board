@@ -16,7 +16,7 @@ Authenticated job board for the **Women into Frontier Tech** fellowship, run by 
 | `web/` | Next.js frontend (Fellow board + admin portal), deployable to Vercel |
 | `docs/` | [Setup & recovery](docs/SETUP.md) · [Operating guide](docs/OPERATING_GUIDE.md) · [Backend contract](docs/BACKEND_CONTRACT.md) · [Acceptance tests](docs/ACCEPTANCE_TESTS.md) · requirements workbook |
 
-Developers and Claude Code: start with [CLAUDE.md](CLAUDE.md).
+Developers: start with [docs/DEVELOPER_GUIDE.md](docs/DEVELOPER_GUIDE.md).
 
 ```bash
 cd supabase/tests && npm install && npm test          # database security tests

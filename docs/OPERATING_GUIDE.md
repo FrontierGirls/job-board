@@ -110,4 +110,4 @@ your password?" on the sign-in page. The platform stores only email, optional na
 | Invitation email not received | Check spam; re-invite; ask the technical owner to check the email (SMTP) settings. |
 | A Fellow reports a dead link | Open the job in Admin → Unpublish / archive. |
 
-Technical details, deployment and recovery: `docs/SETUP.md`. Developer notes: `CLAUDE.md`.
+Technical details, deployment and recovery: `docs/SETUP.md`. Developer notes: `docs/DEVELOPER_GUIDE.md`.

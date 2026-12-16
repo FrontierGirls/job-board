@@ -56,7 +56,7 @@ Fully verified 4 (AC01, AC03, AC13, AC15) · Implemented but untested 2 (AC12, A
 - Edge Functions `trigger-discovery`, `invite-users` (written; not executed).
 - `web/` Fellow board + full admin portal (builds clean).
 - Lovable branded prototype (mock).
-- Audit documentation `docs/01`–`09`; `CLAUDE.md` updated.
+- Audit documentation `docs/01`–`09`; developer guide updated.
 
 ## 4. Outstanding requirements (MVP)
 1. Deploy: project-level git repo → GitHub → Supabase `db push` → Auth/SMTP → first admin → secrets → Edge Functions → frontend on Vercel.
@@ -93,7 +93,7 @@ Fully verified 4 (AC01, AC03, AC13, AC15) · Implemented but untested 2 (AC12, A
 | Date | Change |
 |---|---|
 | 14 Dec 2026 | Backend, ingestion, Edge Functions, workflows and `web/` generated; offline tests pass. |
-| 15 Dec 2026 | Full audit. Lovable export assessed (mock). Live dry run of 5 public sources. Docs 01–09, this file, and `CLAUDE.md` audit section added. No code changed, nothing deployed. |
+| 15 Dec 2026 | Full audit. Lovable export assessed (mock). Live dry run of 5 public sources. Docs 01–09, this file, and developer-guide audit section added. No code changed, nothing deployed. |
 | 15 Dec 2026 (evening) | **Lovable integrated with the backend (local only).** supabase-js, real auth (login, reset, invite callback, set password), route guards, `/jobs` Fellow board on `fellow_jobs`, `/admin` review with 5-item approval checklist, reject/unpublish/restore, weekly drafts from new `admin_weekly_digest` RPC (migration + PGlite test; 22/22 DB tests). Seed data removed from runtime; fit score/status/verification hidden from Fellows; workplace filter added. Fixed `supabase/config.toml` (`[auth.email] enable_signup=false` disabled all email logins). Verified in headless Chrome against a local Supabase stack with real discovered jobs: both journeys, persistence after reload, Fellow blocked from `/admin`. Lovable: tsc clean, 19/19 tests, eslint 0 errors. Not deployed. |
 | 15 Dec 2026 (late) | Product-owner changes: header shows "Frontier Jobs" only (logo removed). Fellow page: count cards removed, "Welcome back, <first name>" from `profiles.full_name`, "Family" filter renamed "Category", workplace filter removed (FR13 lists workplace type: confirm with client). **Application tracking (FR23) brought forward from post-MVP:** `job_applications` table + `fellow_mark_applied` / `fellow_unmark_applied` / `fellow_my_applications` (own rows only, no admin access; 23/23 DB tests). After Apply, Fellows are asked "Did you apply?" and can see/undo a My Applications list. CV generation was considered and **dropped** (no paid API; requirements exclude CV collection). Browser-tested locally. Privacy scope now includes "which roles a Fellow applied to": needs client sign-off (NFR09). |
 | 15 Dec 2026 (late) | Fellow board: **Sort by Most relevant / Date added.** `fellow_jobs` gains `relevance_rank` (order of the hidden fit score, never the score; migration `20261215000300` + security test, 24/24 DB tests). Subtitle under the welcome removed. Lovable 23/23 tests. Browser-tested locally. |
