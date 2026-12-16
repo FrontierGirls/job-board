@@ -35,3 +35,13 @@ def test_missing_url_or_key_fails_clearly():
         Supabase("", "sb_secret_x")
     with pytest.raises(DbError, match="SUPABASE_SERVICE_ROLE_KEY"):
         Supabase("https://example.supabase.co", "")
+
+
+def test_url_is_normalised_and_wrong_urls_are_described_without_their_value():
+    from frontier_ingest.db import normalise_url
+    assert normalise_url("https://abc.supabase.co/") == "https://abc.supabase.co"
+    assert normalise_url("https://abc.supabase.co/rest/v1/") == "https://abc.supabase.co"
+    for bad in ["https://supabase.com/dashboard/project/abc", "abc.supabase.co", "https://abc.supabase.co/x?y=1"]:
+        with pytest.raises(DbError) as e:
+            normalise_url(bad)
+        assert "dashboard" not in str(e.value)
