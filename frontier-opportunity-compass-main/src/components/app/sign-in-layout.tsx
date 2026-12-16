@@ -153,10 +153,10 @@ function Hero({ className }: { className?: string }) {
           >
             <p className="flex items-center gap-2 text-sm font-semibold">
               <BadgeCheck className="size-4 text-ink" />
-              Checked by a person
+              Verified opportunities
             </p>
             <p className="mt-1 text-xs leading-[1.6] text-muted-foreground">
-              Every role is reviewed by the programme team before it goes on the board.
+              Every opportunity is carefully reviewed by the Frontier team before publication.
             </p>
           </div>
         </div>
