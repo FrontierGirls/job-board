@@ -60,7 +60,7 @@ function LoginPage() {
   return (
     <SignInLayout
       title="Welcome back."
-      subtitle="Sign in to see roles picked for the Women into Frontier Tech Fellowship."
+      subtitle="Sign in to explore opportunities curated for your next career move."
       footer={
         <>
           No account yet? Access is by invitation from the Frontier team. Check your inbox for your
