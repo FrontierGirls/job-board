@@ -225,7 +225,10 @@
   h4 {
     font-family: var(--font-display);
     letter-spacing: -0.02em;
-    font-feature-settings: "calt" 0, "liga" 0, "dlig" 0;
+    font-feature-settings:
+      "calt" 0,
+      "liga" 0,
+      "dlig" 0;
   }
   body {
     background-color: var(--color-background);
