@@ -342,7 +342,8 @@ function FellowBoard() {
               Your next opportunity starts <span className="text-spring">here.</span>
             </h1>
             <p className="mt-3 max-w-2xl text-sm leading-[1.7] text-white/70 sm:text-base">
-              Discover opportunities aligned with your ambitions.
+              Discover curated opportunities in AI, technology and digital transformation, reviewed
+              by the Frontier team.
             </p>
 
             <form
