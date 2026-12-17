@@ -146,11 +146,7 @@ export function RunsPanel() {
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-aqua/30 px-4 py-3 text-sm">
-        <p>
-          Discovery runs every day at 06:17 UTC and whenever you press Run Discovery Now. Each run
-          checks every enabled source, keeps roles that meet the agreed criteria and adds new ones
-          to Review. Runs never publish anything and never undo your decisions.
-        </p>
+        <p>Runs every day at 06:17 UTC.</p>
         <RunDiscoveryButton />
       </div>
       {runs.length === 0 ? (

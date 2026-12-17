@@ -89,7 +89,7 @@ def test_fixture_end_to_end(families):
     assert gh["Software Engineer"].reason == "role_family_not_matched"
 
 
-def test_score_orders_core_fresh_roles_higher(families):
+def test_score_orders_better_fitting_roles_higher(families):
     core = decide(raw(title="AI Implementation Analyst", description="AI adoption and automation"), families).job
     weak = decide(raw(title="Data Analyst - Marketing", posted_at=None), families).job
     assert core.fit_score > weak.fit_score
@@ -178,3 +178,32 @@ def test_remote_role_uk_eligibility_from_the_advert_is_flagged_for_review(famili
 def test_text_only_salary_is_kept_and_numbers_are_normalised(families):
     assert decide(raw(salary="Competitive"), families).job.salary == "Competitive"
     assert decide(raw(salary="£30,000–£35,000"), families).job.salary == "£30,000–£35,000 per year"
+
+
+def test_fit_score_measures_fit_not_freshness(families):
+    base = dict(title="AI Implementation Analyst", description="Help teams adopt AI tools and automation.")
+    fresh = decide(raw(**base), families).job
+    undated = decide(raw(**base, posted_at=None), families).job
+    # Freshness and review flags (an unknown posting date is flagged) do not change fit.
+    assert fresh.fit_score == undated.fit_score
+    assert sum(fresh.fit_breakdown.values()) == fresh.fit_score
+
+
+def test_fit_score_penalises_seniority_experience_and_barriers(families):
+    junior = decide(raw(title="Junior AI Implementation Analyst",
+                        description="Help teams adopt AI tools. 1 year of experience required."), families).job
+    demanding = decide(raw(title="AI Implementation Analyst",
+                           description="Help teams adopt AI tools. You must have at least 4 years of experience. "
+                                       "You must hold SC clearance. Fluent Welsh is essential."), families).job
+    assert junior.fit_breakdown["level"] == 15 and junior.fit_breakdown["experience"] == 10
+    assert demanding is not None and demanding.fit_breakdown["experience"] == 4
+    assert demanding.fit_breakdown["barriers"] == -10
+    assert junior.fit_score - demanding.fit_score >= 12
+
+
+def test_ai_transformation_roles_outrank_generic_title_matches(families):
+    generic = decide(raw(title="Product Analyst", description="Analyse product metrics and dashboards."), families).job
+    ai = decide(raw(title="AI Implementation Analyst",
+                    description="Lead AI adoption: automate workflows with Power Automate and Copilot, "
+                                "drive change management and process improvement."), families).job
+    assert ai.fit_score > generic.fit_score

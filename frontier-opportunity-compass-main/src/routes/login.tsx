@@ -5,6 +5,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { FormMessage } from "@/components/app/auth-shell";
 import { Redirect } from "@/components/app/require-auth";
 import { SignInLayout } from "@/components/app/sign-in-layout";
+import { PasswordInput } from "@/components/app/password-input";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/lib/auth";
@@ -94,9 +95,8 @@ function LoginPage() {
             </Link>
           }
         >
-          <Input
+          <PasswordInput
             id="password"
-            type="password"
             autoComplete="current-password"
             required
             value={password}

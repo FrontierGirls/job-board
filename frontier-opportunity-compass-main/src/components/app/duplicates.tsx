@@ -22,6 +22,7 @@ import {
   WORKPLACE_LABELS,
   formatDate,
   label,
+  locationLabel,
   type BoardJob,
 } from "@/lib/jobs";
 import { getSupabase } from "@/lib/supabase";
@@ -181,7 +182,9 @@ export function DuplicateCompareDialog({
   const m = d?.match;
   const pct = (v: number | undefined) => (v == null ? "—" : `${Math.round(v * 100)}%`);
   const place = (c: Card) =>
-    [c.location, label(REGION_LABELS, c.region)].filter(Boolean).join(" · ");
+    [locationLabel({ region: c.region as BoardJob["region"], location: c.location }), c.location]
+      .filter(Boolean)
+      .join(" · advertised as ");
   const busy = resolve.isPending || !!approving;
 
   return (

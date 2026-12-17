@@ -78,5 +78,10 @@ Use one admin account and one Fellow account (a second browser or private window
 |---|---|---|
 | Duplicate detection (aliases, canonical links, ATS IDs, reference numbers, descriptions, locations); certain duplicates linked, uncertain shown side by side | `20261217000100_extraction_and_duplicates.sql`, `duplicates.tsx` | `duplicates.test.mjs`; browser compare dialog (local) |
 | Extraction: experience, seniority, qualifications, UK remote eligibility, languages, hours and basis, pay vs day rates | `ingestion/frontier_ingest/extract.py`, `classify.py`, `filters.py` | `test_extract.py`, `test_filters.py` |
-| Admin insights, activity log, reports, discovery health banner | `20261217000200_fellow_engagement_and_insights.sql`, `insights.tsx` | `engagement.test.mjs`; browser journey (local) |
+| Fit score based only on how closely a role fits, with a per-part breakdown for admins | `ingestion/frontier_ingest/scoring.py`, `job-ui.tsx` | `test_filters.py`; `duplicates.test.mjs` (breakdown not exposed) |
+| Editable weekly email/WhatsApp drafts (saved in the browser, Reset, Copy) | `drafts.tsx`, `routes/admin.tsx` | browser `round2.mjs` (local) |
+| Apply separated from "I've applied"; Interviewing tab; admins see Fellows interviewing | `applications.tsx`, `routes/jobs.tsx`, `admin_list_interviews` | `engagement.test.mjs`; browser `round2.mjs` |
+| Standard locations ("London + 5 more"), Full time / Part time, progressive loading | `lib/jobs.ts`, `job-ui.tsx`, `review-list.tsx` | `jobs.test.ts` |
+| Help and Privacy pages, admin-set contact, footer links, show-password on sign-in | `routes/help.tsx`, `routes/privacy.tsx`, `get_contact_info` | `engagement.test.mjs`; browser `round2.mjs` |
+| Admin insights, activity log, reports, discovery health | `20261217000200_fellow_engagement_and_insights.sql`, `insights.tsx` | `engagement.test.mjs`; browser journey (local) |
 

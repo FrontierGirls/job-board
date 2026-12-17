@@ -154,7 +154,9 @@ alter table public.jobs
   add column canonical_apply_url text generated always as (public.canonical_job_url(apply_url)) stored,
   add column external_refs text[] generated always as (public.job_external_refs(apply_url, source_url, description)) stored,
   -- Internal: why this role was matched to another ({job_id, certainty, score, reasons, ...}); never shown to Fellows.
-  add column duplicate_match jsonb not null default '{}'::jsonb;
+  add column duplicate_match jsonb not null default '{}'::jsonb,
+  -- How the fit score was made up (scoring.py): admin-only, never in fellow_jobs.
+  add column fit_breakdown jsonb not null default '{}'::jsonb;
 
 create index jobs_canonical_apply_url_idx on public.jobs (canonical_apply_url);
 create index jobs_external_refs_idx on public.jobs using gin (external_refs);
@@ -327,7 +329,7 @@ begin
           source_id, source_job_id, title, company, location, region, workplace_type, opportunity_type,
           seniority, role_family, description, salary, apply_url, source_url, posted_at, source_updated_at,
           deadline, deadline_source, uk_eligibility, eligibility_notes, sponsorship, attribution,
-          review_flags, fit_score, link_status, link_http_status, link_checked_at, employer_verified_hint,
+          review_flags, fit_score, fit_breakdown, link_status, link_http_status, link_checked_at, employer_verified_hint,
           raw, first_seen_at, last_seen_at, last_seen_run_id,
           experience_min_years, experience_max_years, qualifications, languages, working_hours, employment_basis,
           pay_min, pay_max, pay_currency, pay_period
@@ -356,6 +358,7 @@ begin
           nullif(v ->> 'attribution', ''),
           v_flags,
           nullif(v ->> 'fit_score', '')::int,
+          case when jsonb_typeof(v -> 'fit_breakdown') = 'object' then v -> 'fit_breakdown' else '{}'::jsonb end,
           coalesce(nullif(v ->> 'link_status', ''), 'unchecked'),
           nullif(v ->> 'link_http_status', '')::int,
           nullif(v ->> 'link_checked_at', '')::timestamptz,
@@ -425,6 +428,7 @@ begin
           sponsorship       = case when 'sponsorship' = any (j.locked_fields) then j.sponsorship else coalesce(nullif(v ->> 'sponsorship', ''), j.sponsorship) end,
           attribution       = coalesce(nullif(v ->> 'attribution', ''), j.attribution),
           fit_score         = coalesce(nullif(v ->> 'fit_score', '')::int, j.fit_score),
+          fit_breakdown     = case when jsonb_typeof(v -> 'fit_breakdown') = 'object' then v -> 'fit_breakdown' else j.fit_breakdown end,
           link_status       = coalesce(nullif(v ->> 'link_status', ''), j.link_status),
           link_http_status  = coalesce(nullif(v ->> 'link_http_status', '')::int, j.link_http_status),
           link_checked_at   = coalesce(nullif(v ->> 'link_checked_at', '')::timestamptz, j.link_checked_at),

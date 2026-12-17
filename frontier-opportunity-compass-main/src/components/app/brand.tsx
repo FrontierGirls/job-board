@@ -28,7 +28,8 @@ export function FrontierLogo({
       {showTag && (
         <span
           className={cn(
-            "rounded-full px-2 py-0.5 font-display text-[0.7rem] font-semibold uppercase tracking-[0.08em]",
+            // Hidden on the narrowest phones so the header controls never overlap it.
+            "hidden rounded-full px-2 py-0.5 font-display min-[360px]:inline text-[0.7rem] font-semibold uppercase tracking-[0.08em]",
             tone === "light" ? "bg-spring text-ink" : "bg-ink text-spring",
           )}
         >

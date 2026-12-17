@@ -94,23 +94,8 @@ export function PeoplePanel() {
     });
   }, [all, q, filter]);
 
-  const count = (f: (p: PersonRow) => boolean) => all.filter(f).length;
-
   return (
     <>
-      <div className="mb-4 rounded-xl bg-aqua/30 px-4 py-3 text-sm">
-        Access is invite-only. Everyone gets the Fellow job board; admins also get this admin area
-        and can switch between the two at the top of the page. The platform stores only an email
-        address, an optional name and a role: no CVs, programme records or CRM data.{" "}
-        {people.data && (
-          <strong>
-            {count((p) => p.status === "active")} with access ·{" "}
-            {count((p) => p.role === "admin" && p.status === "active")} also admins ·{" "}
-            {count((p) => p.invitation === "invited")} invited, not joined yet
-          </strong>
-        )}
-      </div>
-
       <InviteCard />
 
       <div className="mt-8 mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">

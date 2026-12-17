@@ -564,6 +564,84 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------------
+-- Help and privacy: the programme's contact details
+-- ---------------------------------------------------------------------------
+
+-- Set by an administrator (Settings). Shown on the Help and Privacy pages, which are public, so the
+-- contact details are readable without signing in. Nothing is shown until an administrator sets them.
+create or replace function public.get_contact_info()
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce((select value from public.app_settings where key = 'support_contact'), 'null'::jsonb);
+$$;
+
+create or replace function public.admin_set_contact_info(p_email text, p_name text default null)
+returns jsonb
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+declare
+  v_email text := lower(btrim(coalesce(p_email, '')));
+  v_name  text := nullif(btrim(coalesce(p_name, '')), '');
+  v_value jsonb;
+begin
+  perform public.require_admin();
+  if v_email = '' then
+    delete from public.app_settings where key = 'support_contact';
+    return 'null'::jsonb;
+  end if;
+  if v_email !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' or char_length(v_email) > 254 then
+    raise exception 'Enter a valid email address' using errcode = '22023';
+  end if;
+  if v_name is not null and char_length(v_name) > 100 then
+    raise exception 'Use up to 100 characters for the name' using errcode = '22023';
+  end if;
+  v_value := jsonb_build_object('email', v_email, 'name', v_name);
+  insert into public.app_settings (key, value, description, updated_at, updated_by)
+  values ('support_contact', v_value, 'Contact shown on the Help and Privacy pages', now(), auth.uid())
+  on conflict (key) do update set value = excluded.value, updated_at = now(), updated_by = auth.uid();
+  return v_value;
+end;
+$$;
+
+-- Fellows who are currently interviewing, so the programme team can support them.
+-- Fellows are told on the Privacy page that recording an interview shares it with administrators.
+create or replace function public.admin_list_interviews()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  perform public.require_admin();
+  return coalesce((
+    select jsonb_agg(jsonb_build_object(
+             'user_id', p.id,
+             'full_name', p.full_name,
+             'email', p.email,
+             'job_id', j.id,
+             'title', j.title,
+             'company', j.company,
+             'apply_url', j.apply_url,
+             'applied_at', a.applied_at,
+             'interviewing_at', coalesce(a.interviewing_at, a.status_updated_at)
+           ) order by coalesce(a.interviewing_at, a.status_updated_at) desc nulls last)
+      from public.job_applications a
+      join public.profiles p on p.id = a.user_id
+      join public.jobs j on j.id = a.job_id
+     where a.status = 'interviewing'
+  ), '[]'::jsonb);
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
 -- Permissions
 -- ---------------------------------------------------------------------------
 
@@ -579,6 +657,9 @@ revoke execute on function public.admin_insights(int) from public, anon, authent
 revoke execute on function public.fellow_jobs_admin_count() from public, anon, authenticated;
 revoke execute on function public.admin_activity_log(int, timestamptz, boolean) from public, anon, authenticated;
 revoke execute on function public.admin_system_health() from public, anon, authenticated;
+revoke execute on function public.get_contact_info() from public, anon, authenticated;
+revoke execute on function public.admin_set_contact_info(text, text) from public, anon, authenticated;
+revoke execute on function public.admin_list_interviews() from public, anon, authenticated;
 
 grant execute on function public.fellow_set_application_status(uuid, text) to authenticated, service_role;
 grant execute on function public.fellow_my_applications() to authenticated, service_role;
@@ -589,5 +670,8 @@ grant execute on function public.fellow_preference_options() to authenticated;
 grant execute on function public.admin_list_reports(boolean) to authenticated;
 grant execute on function public.admin_resolve_reports(uuid, text, text) to authenticated;
 grant execute on function public.admin_insights(int) to authenticated;
+grant execute on function public.admin_list_interviews() to authenticated;
 grant execute on function public.admin_activity_log(int, timestamptz, boolean) to authenticated;
 grant execute on function public.admin_system_health() to authenticated;
+grant execute on function public.get_contact_info() to anon, authenticated;
+grant execute on function public.admin_set_contact_info(text, text) to authenticated;

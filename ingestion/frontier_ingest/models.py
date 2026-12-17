@@ -91,6 +91,7 @@ class NormalisedJob:
     pay_max: float | None = None
     pay_currency: str | None = None
     pay_period: str = "unknown"             # year | month | week | day | hour | unknown
+    fit_breakdown: dict[str, int] = field(default_factory=dict)
     link_status: str | None = None
     link_http_status: int | None = None
     link_checked_at: datetime | None = None

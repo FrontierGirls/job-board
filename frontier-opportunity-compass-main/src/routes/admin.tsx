@@ -17,8 +17,9 @@ import { AppHeader } from "@/components/app/app-header";
 import { RunDiscoveryButton, RunsPanel } from "@/components/app/discovery";
 import { JobEditorDialog } from "@/components/app/job-editor";
 import { EmptyState, FilterBar, JobSheet } from "@/components/app/job-ui";
+import { DraftEditor } from "@/components/app/drafts";
 import { AlsoListedOn } from "@/components/app/duplicates";
-import { HealthBanner, InsightsTab } from "@/components/app/insights";
+import { InsightsTab } from "@/components/app/insights";
 import { DeleteJobsDialog, ModerationActions } from "@/components/app/moderation";
 import { PeoplePanel } from "@/components/app/people";
 import { PriorityEmployersPanel } from "@/components/app/priority-employers";
@@ -91,6 +92,19 @@ type DashboardSummary = {
   last_run: { status: string; requested_at: string } | null;
 };
 
+const PRIMARY_TABS: [AdminTab, string][] = [
+  ["review", "Review"],
+  ["weekly", "Weekly Update"],
+  ["insights", "Insights"],
+];
+const MANAGE_TABS: [AdminTab, string][] = [
+  ["employers", "Priority Employers"],
+  ["sources", "Sources"],
+  ["runs", "Discovery Runs"],
+  ["people", "People"],
+  ["settings", "Settings"],
+];
+
 const STATUS_TABS: [JobStatus | "all", string][] = [
   ["pending", "To review"],
   ["published", "Live"],
@@ -110,18 +124,23 @@ const STATUS_ORDER: Record<JobStatus, number> = {
 
 /** Admins read `jobs` directly (RLS allows admins only); writes go through admin_* functions. */
 async function fetchAdminJobs(): Promise<BoardJob[]> {
-  const query = (hideDeleted: boolean) => {
-    let q = getSupabase().from("jobs").select(ADMIN_COLUMNS);
-    // Roles an admin deleted from the portal stay in the database only (migration 0700).
-    if (hideDeleted) q = q.is("hidden_at", null);
-    return q.order("first_seen_at", { ascending: false }).limit(1000);
-  };
-  let { data, error } = await query(true);
-  // Before migration 0700 is applied the column does not exist (42703): load the list without the
-  // filter so the review queue keeps working whatever order the release happens in.
-  if (error?.code === "42703") ({ data, error } = await query(false));
-  if (error) throw error;
-  const rows = ((data ?? []) as unknown as AdminJob[]).map(fromAdminRow);
+  // Roles an admin deleted from the portal stay in the database only (migration 0700). Read in
+  // pages so the review lists keep working however many roles there are.
+  const PAGE = 1000;
+  const all: AdminJob[] = [];
+  for (let from = 0; from < 20_000; from += PAGE) {
+    const { data, error } = await getSupabase()
+      .from("jobs")
+      .select(ADMIN_COLUMNS)
+      .is("hidden_at", null)
+      .order("first_seen_at", { ascending: false })
+      .order("id")
+      .range(from, from + PAGE - 1);
+    if (error) throw error;
+    all.push(...((data ?? []) as unknown as AdminJob[]));
+    if (!data || data.length < PAGE) break;
+  }
+  const rows = all.map(fromAdminRow);
   return rows.sort(
     (a, b) =>
       STATUS_ORDER[a.status ?? "pending"] - STATUS_ORDER[b.status ?? "pending"] ||
@@ -159,7 +178,10 @@ function AdminReview() {
     () =>
       rankBySearch(
         sortJobs(
-          filterJobs(priorityOnly ? jobs.filter((j) => j.priority_employer_id) : jobs, filters),
+          filterJobs(
+            jobs.filter((j) => !priorityOnly || j.priority_employer_id),
+            filters,
+          ),
           filters.sort,
         ),
         filters.q,
@@ -233,40 +255,32 @@ function AdminReview() {
           </div>
         </div>
 
-        <HealthBanner onShowRuns={() => setTab("runs")} />
-
         <Tabs value={tab} onValueChange={setTab} className="mt-6">
           <div className="-mx-4 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
-            <TabsList className="w-max justify-start rounded-full">
-              <TabsTrigger value="review" className="gap-1.5 rounded-full">
-                Review
-                {pending > 0 && (
-                  <span className="rounded-full bg-sunshine px-1.5 text-[11px] font-semibold text-ink">
-                    {pending}
-                  </span>
-                )}
-              </TabsTrigger>
-              <TabsTrigger value="insights" className="rounded-full">
-                Insights
-              </TabsTrigger>
-              <TabsTrigger value="employers" className="rounded-full">
-                Priority Employers
-              </TabsTrigger>
-              <TabsTrigger value="sources" className="rounded-full">
-                Sources
-              </TabsTrigger>
-              <TabsTrigger value="runs" className="rounded-full">
-                Discovery Runs
-              </TabsTrigger>
-              <TabsTrigger value="people" className="rounded-full">
-                People
-              </TabsTrigger>
-              <TabsTrigger value="settings" className="rounded-full">
-                Settings
-              </TabsTrigger>
-              <TabsTrigger value="weekly" className="rounded-full">
-                Weekly Update
-              </TabsTrigger>
+            <TabsList className="h-auto w-max justify-start gap-1 rounded-full p-1">
+              {PRIMARY_TABS.map(([value, name]) => (
+                <TabsTrigger key={value} value={value} className="gap-1.5 rounded-full px-4 py-1.5">
+                  {name}
+                  {value === "review" && pending > 0 && (
+                    <span className="rounded-full bg-sunshine px-1.5 text-[11px] font-semibold text-ink">
+                      {pending}
+                    </span>
+                  )}
+                </TabsTrigger>
+              ))}
+              <span aria-hidden className="mx-1.5 h-5 w-px bg-border" />
+              <span className="px-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                Manage
+              </span>
+              {MANAGE_TABS.map(([value, name]) => (
+                <TabsTrigger
+                  key={value}
+                  value={value}
+                  className="rounded-full px-3 py-1.5 text-[0.8125rem] text-muted-foreground"
+                >
+                  {name}
+                </TabsTrigger>
+              ))}
             </TabsList>
           </div>
 
@@ -324,7 +338,7 @@ function AdminReview() {
                     {priorityCount}
                   </span>
                 </Button>
-                <div className="relative flex-1 lg:w-72">
+                <div className="relative order-first min-w-0 basis-full sm:order-none sm:flex-1 sm:basis-auto lg:w-72">
                   <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
                   <Input
                     value={filters.q}
@@ -508,21 +522,29 @@ function WeeklyDrafts({ onBack }: { onBack: () => void }) {
       </div>
     );
 
+  // Edits are remembered for this exact set of roles; a new week's roles start a fresh draft.
+  const setKey = jobs.map((j) => j.id.slice(0, 8)).join("-");
   const drafts = [
-    { title: "Weekly Email Draft", icon: Mail, text: emailDraft(jobs), tone: "bg-aqua" },
+    {
+      title: "Weekly Email Draft",
+      icon: Mail,
+      text: emailDraft(jobs),
+      tone: "bg-aqua",
+      key: `frontier-draft-email-${setKey}`,
+    },
     {
       title: "Weekly WhatsApp Update Draft",
       icon: MessageCircle,
       text: whatsappDraft(jobs),
       tone: "bg-spring",
+      key: `frontier-draft-whatsapp-${setKey}`,
     },
   ];
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-sunshine/40 px-4 py-3 text-sm">
         <p>
-          Drafts built from the {jobs.length} best role{jobs.length === 1 ? "" : "s"} published in
-          the last 7 days. Nothing is sent automatically — review, copy and send yourself.
+          {jobs.length} role{jobs.length === 1 ? "" : "s"} from the last 7 days
         </p>
         <label className="flex items-center gap-2">
           <span className="text-xs text-muted-foreground">Roles</span>
@@ -542,33 +564,14 @@ function WeeklyDrafts({ onBack }: { onBack: () => void }) {
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
         {drafts.map((d) => (
-          <div
-            key={d.title}
-            className="flex flex-col overflow-hidden rounded-2xl border bg-card shadow-card"
-          >
-            <div className={cn("flex items-center justify-between gap-2 px-4 py-3", d.tone)}>
-              <h3 className="inline-flex items-center gap-2 font-semibold text-ink">
-                <d.icon className="size-4" />
-                {d.title}
-              </h3>
-              <Button
-                size="sm"
-                className="rounded-full"
-                onClick={async () => {
-                  await navigator.clipboard.writeText(d.text);
-                  toast.success("Copied to clipboard");
-                }}
-              >
-                <Copy className="size-4" />
-                Copy
-              </Button>
-            </div>
-            <Textarea
-              readOnly
-              value={d.text}
-              className="min-h-[420px] flex-1 resize-none rounded-none border-0 font-mono text-xs leading-relaxed focus-visible:ring-0"
-            />
-          </div>
+          <DraftEditor
+            key={d.key}
+            title={d.title}
+            icon={d.icon}
+            tone={d.tone}
+            generated={d.text}
+            storageKey={d.key}
+          />
         ))}
       </div>
     </>

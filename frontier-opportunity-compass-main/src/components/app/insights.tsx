@@ -189,7 +189,6 @@ function Performance() {
   return (
     <Section
       title="Opportunity performance"
-      description="The programme's reach, engagement and career outcomes. Totals only: no individual Fellow is identified."
       action={
         <Select value={period} onValueChange={setPeriod}>
           <SelectTrigger className="h-9 w-auto rounded-full" aria-label="Period">
@@ -259,10 +258,6 @@ function Performance() {
               </div>
             ))}
           </div>
-          <p className="text-xs leading-[1.7] text-muted-foreground">
-            Applications, interviews and offers are what Fellows record themselves on the board, so
-            they are a minimum, not a complete count.
-          </p>
 
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <WeeklyBars title="Discovered" weeks={d.weekly} value={(w) => w.discovered} />
@@ -403,10 +398,7 @@ function Reports({ onOpenJob }: { onOpenJob: (id: string) => void }) {
   });
   const items = query.data ?? [];
   return (
-    <Section
-      title={`Reports from Fellows${items.length ? ` (${items.length})` : ""}`}
-      description="Broken links and outdated adverts flagged by Fellows. Fix or remove the role, then close the report."
-    >
+    <Section title={`Reports from Fellows${items.length ? ` (${items.length})` : ""}`}>
       {query.isError ? (
         <p className="text-sm text-destructive">{errorMessage(query.error)}</p>
       ) : query.isLoading ? (
@@ -561,7 +553,6 @@ function ActivityLog({ onOpenJob }: { onOpenJob: (id: string) => void }) {
   return (
     <Section
       title="Activity log"
-      description="Who approved, edited, removed or deleted each role, and when."
       action={
         <label className="inline-flex cursor-pointer items-center gap-2 text-sm">
           <input
@@ -637,10 +628,80 @@ function ActivityLog({ onOpenJob }: { onOpenJob: (id: string) => void }) {
   );
 }
 
+// ---------------------------------------------------------------- interviews
+
+type InterviewRow = {
+  user_id: string;
+  full_name: string | null;
+  email: string;
+  job_id: string;
+  title: string;
+  company: string | null;
+  apply_url: string;
+  applied_at: string;
+  interviewing_at: string | null;
+};
+
+/** Fellows who have recorded that they are interviewing, newest first. */
+function Interviews({ onOpenJob }: { onOpenJob: (id: string) => void }) {
+  const query = useQuery({
+    queryKey: ["admin", "interviews"],
+    queryFn: async (): Promise<InterviewRow[]> => {
+      const { data, error } = await getSupabase().rpc("admin_list_interviews");
+      if (error) throw error;
+      return (data ?? []) as unknown as InterviewRow[];
+    },
+  });
+  const items = query.data ?? [];
+  return (
+    <Section title={`Fellows interviewing${items.length ? ` (${items.length})` : ""}`}>
+      {query.isError ? (
+        <p className="text-sm text-destructive">{errorMessage(query.error)}</p>
+      ) : query.isLoading ? (
+        <p className="text-sm text-muted-foreground">Loading…</p>
+      ) : items.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No Fellows are interviewing right now.</p>
+      ) : (
+        <ul className="divide-y">
+          {items.map((r) => (
+            <li
+              key={`${r.user_id}-${r.job_id}`}
+              className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3"
+            >
+              <div className="min-w-0 flex-1 basis-56">
+                <p className="break-words font-semibold">{r.full_name || r.email}</p>
+                {r.full_name && (
+                  <p className="break-all text-xs text-muted-foreground">{r.email}</p>
+                )}
+              </div>
+              <div className="min-w-0 flex-1 basis-56">
+                <button
+                  type="button"
+                  onClick={() => onOpenJob(r.job_id)}
+                  className="rounded text-left text-sm font-medium underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink active:opacity-70"
+                >
+                  {r.title}
+                </button>
+                <p className="text-xs text-muted-foreground">
+                  {r.company ?? "Employer not stated"}
+                </p>
+              </div>
+              <Pill className="bg-aqua text-ink">
+                Interviewing{r.interviewing_at ? ` since ${formatDate(r.interviewing_at)}` : ""}
+              </Pill>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Section>
+  );
+}
+
 export function InsightsTab({ onOpenJob }: { onOpenJob: (id: string) => void }) {
   return (
     <div className="grid gap-5">
       <Performance />
+      <Interviews onOpenJob={onOpenJob} />
       <Reports onOpenJob={onOpenJob} />
       <ActivityLog onOpenJob={onOpenJob} />
     </div>

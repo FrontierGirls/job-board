@@ -162,7 +162,7 @@ export function ClosedSavedList({ items }: { items: MySavedJobRow[] }) {
               <div className="min-w-0">
                 <p className="truncate font-semibold text-muted-foreground">{s.title}</p>
                 <p className="text-sm text-muted-foreground">
-                  {[s.company ?? "Employer not stated", s.location ?? locationLabel(s)].join(" · ")}
+                  {[s.company ?? "Employer not stated", locationLabel(s)].join(" · ")}
                   {" · "}Saved {formatDate(s.saved_at)}
                 </p>
               </div>

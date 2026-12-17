@@ -19,6 +19,7 @@ import {
   toList,
 } from "@/lib/admin";
 import type { Json, RoleFamilyRow, SettingRow } from "@/lib/database.types";
+import { CONTACT_KEY, useContactInfo } from "@/lib/contact";
 import { errorMessage } from "@/lib/errors";
 import { getSupabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
@@ -91,7 +92,7 @@ function Section({
 }: {
   id: string;
   title: string;
-  body: ReactNode;
+  body?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -99,9 +100,82 @@ function Section({
       <h2 id={id} className="font-display text-lg font-semibold">
         {title}
       </h2>
-      <p className="mt-1 mb-3 text-sm text-muted-foreground">{body}</p>
+      {body ? (
+        <p className="mt-1 mb-3 text-sm text-muted-foreground">{body}</p>
+      ) : (
+        <div className="mb-3" />
+      )}
       {children}
     </section>
+  );
+}
+
+function ContactSetting() {
+  const queryClient = useQueryClient();
+  const contact = useContactInfo();
+  const [email, setEmail] = useState<string | null>(null);
+  const [name, setName] = useState<string | null>(null);
+  const currentEmail = email ?? contact.data?.email ?? "";
+  const currentName = name ?? contact.data?.name ?? "";
+  const save = useMutation({
+    mutationFn: async () => {
+      const { error } = await getSupabase().rpc("admin_set_contact_info", {
+        p_email: currentEmail,
+        p_name: currentName || null,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success(currentEmail ? "Contact details saved" : "Contact details removed");
+      setEmail(null);
+      setName(null);
+      queryClient.invalidateQueries({ queryKey: CONTACT_KEY });
+    },
+    onError: (err) => toast.error(errorMessage(err)),
+  });
+  const dirty = email !== null || name !== null;
+  return (
+    <form
+      className="grid gap-3 rounded-2xl border bg-card p-4 shadow-card sm:grid-cols-[1fr_1fr_auto] sm:items-end"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save.mutate();
+      }}
+    >
+      <div className="space-y-1">
+        <label htmlFor="contact-email" className="text-sm font-medium">
+          Contact email
+        </label>
+        <Input
+          id="contact-email"
+          type="email"
+          value={currentEmail}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="e.g. the programme team's inbox"
+          autoComplete="off"
+        />
+      </div>
+      <div className="space-y-1">
+        <label htmlFor="contact-name" className="text-sm font-medium">
+          Shown as (optional)
+        </label>
+        <Input
+          id="contact-name"
+          value={currentName}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="e.g. The Frontier team"
+          maxLength={100}
+        />
+      </div>
+      <Button type="submit" className="rounded-full" disabled={!dirty || save.isPending}>
+        {save.isPending ? "Saving…" : "Save"}
+      </Button>
+      {!contact.data && !contact.isLoading && (
+        <p className="text-sm text-destructive sm:col-span-3">
+          Not set yet: the Help and Privacy pages cannot show Fellows how to contact you.
+        </p>
+      )}
+    </form>
   );
 }
 
@@ -114,17 +188,11 @@ export function SettingsPanel() {
 
   return (
     <>
-      <div className="mb-6 rounded-xl bg-aqua/30 px-4 py-3 text-sm">
-        Discovery rules from the requirements. Changes apply from the next discovery run and never
-        change roles already reviewed. Roles with an unclear date, deadline or location always go to
-        review rather than being dropped.
-      </div>
+      <Section id="contact-heading" title="Help and privacy contact">
+        <ContactSetting />
+      </Section>
 
-      <Section
-        id="eligibility-heading"
-        title="Eligibility"
-        body="Which roles discovery keeps. Roles outside the UK are never kept."
-      >
+      <Section id="eligibility-heading" title="Eligibility">
         <div className="grid gap-4 lg:grid-cols-2">
           <ListSetting
             setting={map.get("target_regions")}
@@ -141,11 +209,7 @@ export function SettingsPanel() {
         </div>
       </Section>
 
-      <Section
-        id="rules-heading"
-        title="Freshness and checks"
-        body="How recent a role must be, how close its deadline can be, and how links and closures are checked."
-      >
+      <Section id="rules-heading" title="Freshness and checks">
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {RULE_ORDER.map((k) => map.get(k))
             .filter((s): s is SettingRow => Boolean(s))
@@ -155,18 +219,7 @@ export function SettingsPanel() {
         </div>
       </Section>
 
-      <Section
-        id="families-heading"
-        title="Role categories and search keywords"
-        body={
-          <>
-            A role is only considered if its title contains one of a category&apos;s agreed titles
-            or match phrases. Search phrases are sent to keyword-search sources (Adzuna, Reed): keep
-            them few, as each costs an API call per location. Fellows see these as the Category
-            filter.
-          </>
-        }
-      >
+      <Section id="families-heading" title="Role categories and search keywords">
         <FamiliesEditor />
       </Section>
     </>

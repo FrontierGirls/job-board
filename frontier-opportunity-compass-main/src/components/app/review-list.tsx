@@ -1,13 +1,14 @@
 import { ExternalLink, Flag, Star } from "lucide-react";
+import { useEffect, useState } from "react";
 
 import { DeadlineBadge, Pill, statusStyle } from "@/components/app/job-ui";
 import { ModerationActions } from "@/components/app/moderation";
 import { Button } from "@/components/ui/button";
 import {
   FLAG_LABELS,
-  OPPORTUNITY_LABELS,
   STATUS_LABELS,
   formatDate,
+  jobTypeLabel,
   label,
   locationLabel,
   type BoardJob,
@@ -27,17 +28,39 @@ export function ReviewList({
   onOpen: (id: string) => void;
   showStatus: boolean;
 }) {
+  // Progressive loading: a page of rows at a time, so long lists stay quick to scan.
+  const [shown, setShown] = useState(PAGE_SIZE);
+  const first = jobs[0]?.id;
+  useEffect(() => setShown(PAGE_SIZE), [first, jobs.length]);
   return (
-    <ul
-      aria-label="Opportunities"
-      className="divide-y overflow-hidden rounded-2xl border bg-card shadow-card"
-    >
-      {jobs.map((j) => (
-        <ReviewRow key={j.id} job={j} onOpen={() => onOpen(j.id)} showStatus={showStatus} />
-      ))}
-    </ul>
+    <>
+      <ul
+        aria-label="Opportunities"
+        className="divide-y overflow-hidden rounded-2xl border bg-card shadow-card"
+      >
+        {jobs.slice(0, shown).map((j) => (
+          <ReviewRow key={j.id} job={j} onOpen={() => onOpen(j.id)} showStatus={showStatus} />
+        ))}
+      </ul>
+      {jobs.length > shown && (
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+          <p className="text-sm text-muted-foreground">
+            Showing {shown} of {jobs.length}
+          </p>
+          <Button
+            variant="outline"
+            className="rounded-full"
+            onClick={() => setShown((n) => n + PAGE_SIZE)}
+          >
+            Show {Math.min(PAGE_SIZE, jobs.length - shown)} more
+          </Button>
+        </div>
+      )}
+    </>
   );
 }
+
+const PAGE_SIZE = 25;
 
 function ReviewRow({
   job,
@@ -55,9 +78,7 @@ function ReviewRow({
     job.company ?? "Employer not stated",
     locationLabel(job),
     job.role_family,
-    job.opportunity_type && job.opportunity_type !== "job"
-      ? label(OPPORTUNITY_LABELS, job.opportunity_type)
-      : null,
+    jobTypeLabel(job) !== "Job" ? jobTypeLabel(job) : null,
   ].filter(Boolean);
 
   return (
@@ -84,9 +105,9 @@ function ReviewRow({
           {job.fit_score != null && (
             <span
               className="rounded-full bg-ink px-2 py-0.5 text-[11px] font-semibold text-spring"
-              title="Internal match score (admins only)"
+              title="How closely the role fits a Fellow (admins only). Open the role for the breakdown."
             >
-              {job.fit_score}%
+              {job.fit_score}% fit
             </span>
           )}
           {job.priority_employer && (

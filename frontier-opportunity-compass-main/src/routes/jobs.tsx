@@ -1,13 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { LayoutGrid, MapPin, RotateCcw, Search, Sparkles, X } from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { AppHeader, type FellowTab } from "@/components/app/app-header";
 import {
-  AppliedPrompt,
+  MarkAppliedButton,
   MyApplicationsList,
+  useApplyReminder,
   useMyApplications,
+  useSetApplied,
 } from "@/components/app/applications";
 import {
   FeedbackPanel,
@@ -54,6 +56,8 @@ import { cn } from "@/lib/utils";
 
 type JobsSearch = { tab?: "saved" | "applied" };
 
+const PAGE_SIZE = 12;
+
 export const Route = createFileRoute("/jobs")({
   validateSearch: (s: Record<string, unknown>): JobsSearch =>
     s["tab"] === "saved" || s["tab"] === "applied" ? { tab: s["tab"] } : {},
@@ -70,13 +74,20 @@ export const Route = createFileRoute("/jobs")({
  * The view returns no rows to signed-out or disabled users.
  */
 async function fetchFellowJobs(): Promise<FellowJob[]> {
-  const { data, error } = await getSupabase()
-    .from("fellow_jobs")
-    .select(FELLOW_BOARD_COLUMNS)
-    .order("relevance_rank")
-    .limit(500);
-  if (error) throw error;
-  return (data ?? []) as FellowJob[];
+  // Read in pages so the board keeps working however many roles are live.
+  const PAGE = 500;
+  const rows: FellowJob[] = [];
+  for (let from = 0; from < 10_000; from += PAGE) {
+    const { data, error } = await getSupabase()
+      .from("fellow_jobs")
+      .select(FELLOW_BOARD_COLUMNS)
+      .order("relevance_rank")
+      .range(from, from + PAGE - 1);
+    if (error) throw error;
+    rows.push(...((data ?? []) as FellowJob[]));
+    if (!data || data.length < PAGE) break;
+  }
+  return rows;
 }
 
 function CompactSelect({
@@ -237,8 +248,9 @@ function FellowBoard() {
 
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
   const [openId, setOpenId] = useState<string | null>(null);
-  const [askApplied, setAskApplied] = useState<BoardJob | null>(null);
   const [onlyPreferred, setOnlyPreferred] = useState(false);
+  // Progressive loading: the board shows a page of roles at a time as the list grows.
+  const [shown, setShown] = useState(PAGE_SIZE);
   const query = useQuery({ queryKey: ["fellow", "jobs"], queryFn: fetchFellowJobs });
   const applications = useMyApplications();
   const saved = useMySavedJobs();
@@ -259,6 +271,7 @@ function FellowBoard() {
     }
     return rankBySearch(list, filters.q);
   }, [jobs, filters, prefs, onlyPreferred]);
+  useEffect(() => setShown(PAGE_SIZE), [filters, onlyPreferred]);
   const preferredCount = useMemo(
     () => (prefs ? jobs.filter((j) => matchesPreferences(j, prefs)).length : 0),
     [jobs, prefs],
@@ -289,10 +302,12 @@ function FellowBoard() {
     filters.type !== "All" ||
     onlyPreferred;
 
-  // Clicking Apply opens the employer's page in a new tab; we ask on return whether they
-  // applied, unless the role is already in their list.
+  // Apply only opens the employer's page. Recording an application is a separate, explicit step
+  // (the "I've applied" button, or the reminder's action), never assumed from the click.
+  const remind = useApplyReminder();
+  const setApplied = useSetApplied();
   const onApply = (job: BoardJob) => () => {
-    if (!appliedAt.has(job.id)) setAskApplied(job);
+    if (!appliedAt.has(job.id)) remind(job);
   };
 
   const card = (j: BoardJob) => (
@@ -327,8 +342,8 @@ function FellowBoard() {
               Your next opportunity starts <span className="text-spring">here.</span>
             </h1>
             <p className="mt-3 max-w-2xl text-sm leading-[1.7] text-white/70 sm:text-base">
-              Discover curated opportunities in AI, technology and digital transformation, reviewed
-              by the Frontier team.
+              Discover opportunities aligned with your ambitions, carefully selected by the Frontier
+              team.
             </p>
 
             <form
@@ -421,7 +436,7 @@ function FellowBoard() {
                   )}
                 </p>
                 <div className="flex flex-wrap items-center gap-2">
-                  {prefs ? (
+                  {prefs && (
                     <button
                       type="button"
                       aria-pressed={onlyPreferred}
@@ -435,17 +450,6 @@ function FellowBoard() {
                       My preferences
                       <span className="text-xs opacity-70">({preferredCount})</span>
                     </button>
-                  ) : (
-                    preferences.isSuccess && (
-                      <Link
-                        to="/account"
-                        hash="preferences"
-                        className="inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-muted-foreground underline-offset-4 hover:text-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink active:scale-[0.97]"
-                      >
-                        <Sparkles className="size-4" aria-hidden />
-                        Set your preferences
-                      </Link>
-                    )
                   )}
                   {filtered && (
                     <Button
@@ -510,9 +514,25 @@ function FellowBoard() {
                   }
                 />
               ) : (
-                <div className="mt-6 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-                  {visible.map(card)}
-                </div>
+                <>
+                  <div className="mt-6 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+                    {visible.slice(0, shown).map(card)}
+                  </div>
+                  {visible.length > shown && (
+                    <div className="mt-8 flex flex-col items-center gap-2">
+                      <p className="text-sm text-muted-foreground">
+                        Showing {shown} of {visible.length} roles
+                      </p>
+                      <Button
+                        variant="outline"
+                        className="h-11 rounded-full px-6 transition-transform duration-300 ease-[var(--ease-spring)] hover:-translate-y-0.5 active:scale-[0.97]"
+                        onClick={() => setShown((n) => n + PAGE_SIZE)}
+                      >
+                        Show {Math.min(PAGE_SIZE, visible.length - shown)} more roles
+                      </Button>
+                    </div>
+                  )}
+                </>
               )}
             </>
           )}
@@ -569,11 +589,23 @@ function FellowBoard() {
                   className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted/60 p-4"
                 >
                   <p className="text-sm font-semibold">Your application</p>
-                  <StageSelect
-                    jobId={open.id}
-                    title={open.title}
-                    value={stageOfJob.get(open.id) ?? "applied"}
-                  />
+                  <div className="flex flex-wrap items-center gap-1">
+                    <StageSelect
+                      jobId={open.id}
+                      title={open.title}
+                      value={stageOfJob.get(open.id) ?? "applied"}
+                    />
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="rounded-full"
+                      disabled={setApplied.isPending}
+                      onClick={() => setApplied.mutate({ jobId: open.id, applied: false })}
+                    >
+                      Remove
+                      <span className="sr-only"> {open.title} from My applications</span>
+                    </Button>
+                  </div>
                 </section>
               )}
               <FeedbackPanel job={open} />
@@ -583,24 +615,19 @@ function FellowBoard() {
         }
         actions={
           open ? (
-            <SaveButton
-              jobId={open.id}
-              title={open.title}
-              saved={savedIds.has(open.id)}
-              variant="full"
-            />
+            <>
+              {!appliedAt.has(open.id) && <MarkAppliedButton job={open} />}
+              <SaveButton
+                jobId={open.id}
+                title={open.title}
+                saved={savedIds.has(open.id)}
+                variant="full"
+              />
+            </>
           ) : undefined
         }
-        onApply={
-          open
-            ? () => {
-                setOpenId(null);
-                onApply(open)();
-              }
-            : undefined
-        }
+        onApply={open ? onApply(open) : undefined}
       />
-      <AppliedPrompt job={askApplied} onClose={() => setAskApplied(null)} />
     </div>
   );
 }

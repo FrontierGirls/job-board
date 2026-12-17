@@ -46,8 +46,9 @@ import {
   UK_ELIGIBILITY_LABELS,
   WORKPLACE_LABELS,
   daysUntil,
+  allLocations,
   eligibilitySummary,
-  employmentLabel,
+  jobTypeLabel,
   excerpt,
   experienceLabel,
   payLabel,
@@ -299,7 +300,49 @@ export function AppliedPill({ appliedAt }: { appliedAt: string }) {
 
 function FitPill({ score }: { score: number | null | undefined }) {
   return (
-    <Pill className="bg-ink text-spring">{score == null ? "No score" : `${score}% Match`}</Pill>
+    <Pill className="bg-ink text-spring">
+      <span title="How closely the role fits a Fellow (role, level, experience asked, skills, location, eligibility). Admins only.">
+        {score == null ? "No score" : `${score}% fit`}
+      </span>
+    </Pill>
+  );
+}
+
+const FIT_PARTS: [string, string, number][] = [
+  ["role_match", "Role matches a target job title", 20],
+  ["category", "Core fellowship area (AI, automation, transformation)", 15],
+  ["skills", "Skills from the training", 20],
+  ["level", "Entry, junior or mid level", 15],
+  ["experience", "Experience asked for", 10],
+  ["location", "London, North West or UK remote", 10],
+  ["uk_eligibility", "Open to UK applicants", 10],
+  ["barriers", "Clearance, PhD or other language required", 0],
+];
+
+/** Why a role scored what it did (admins only). */
+function FitBreakdown({ breakdown }: { breakdown: unknown }) {
+  const parts = (breakdown ?? {}) as Record<string, number>;
+  if (Object.keys(parts).length === 0) return null;
+  return (
+    <details className="mt-3 rounded-lg bg-muted/60 p-3 text-sm">
+      <summary className="cursor-pointer rounded font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink">
+        How the fit score is made up
+      </summary>
+      <dl className="mt-2 space-y-1">
+        {FIT_PARTS.filter(([k]) => k in parts).map(([k, name, max]) => (
+          <div key={k} className="flex justify-between gap-3">
+            <dt className="text-muted-foreground">{name}</dt>
+            <dd className="font-medium tabular-nums">
+              {parts[k]}
+              {max > 0 && <span className="text-muted-foreground"> / {max}</span>}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <p className="mt-2 text-xs text-muted-foreground">
+        Freshness, closing date and review flags are shown separately and do not change the fit.
+      </p>
+    </details>
   );
 }
 
@@ -404,7 +447,8 @@ export function JobCard({
 
       <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5" aria-label="Key facts">
         <Fact icon={MapPin}>{locationLabel(job)}</Fact>
-        <Fact icon={BriefcaseBusiness}>{label(OPPORTUNITY_LABELS, job.opportunity_type)}</Fact>
+        {/* "Job" alone says nothing, so the card only shows a type the advert states. */}
+        {jobTypeLabel(job) !== "Job" && <Fact icon={BriefcaseBusiness}>{jobTypeLabel(job)}</Fact>}
         {job.workplace_type && job.workplace_type !== "unknown" && (
           <Fact icon={Building2}>{label(WORKPLACE_LABELS, job.workplace_type)}</Fact>
         )}
@@ -517,11 +561,7 @@ export function JobSheet({
                 {job.title}
               </SheetTitle>
               <SheetDescription>
-                {[
-                  job.company ?? "Employer not stated",
-                  job.location ?? locationLabel(job),
-                  job.role_family,
-                ]
+                {[job.company ?? "Employer not stated", locationLabel(job), job.role_family]
                   .filter(Boolean)
                   .join(" · ")}
               </SheetDescription>
@@ -535,11 +575,24 @@ export function JobSheet({
                 <div>
                   <dt className="text-muted-foreground">Job Type</dt>
                   <dd className="mt-1 font-medium">
-                    {[label(OPPORTUNITY_LABELS, job.opportunity_type), employmentLabel(job)]
+                    {[
+                      jobTypeLabel(job) === "Job" ? null : jobTypeLabel(job),
+                      job.employment_basis === "permanent" ? "Permanent" : null,
+                    ]
                       .filter(Boolean)
-                      .join(" · ")}
+                      .join(" · ") || "Not stated"}
                   </dd>
                 </div>
+                {allLocations(job).length > 0 && (
+                  <div className="col-span-2">
+                    <dt className="text-muted-foreground">Locations in the advert</dt>
+                    <dd className="mt-1 font-medium">
+                      {allLocations(job).slice(0, 12).join(", ")}
+                      {allLocations(job).length > 12 &&
+                        ` and ${allLocations(job).length - 12} more`}
+                    </dd>
+                  </div>
+                )}
                 <div className="col-span-2">
                   <dt className="text-muted-foreground">Eligibility</dt>
                   <dd className="mt-1 font-medium">{eligibilitySummary(job)}</dd>
@@ -585,6 +638,7 @@ export function JobSheet({
                       ))}
                     </ul>
                   )}
+                  <FitBreakdown breakdown={job.fit_breakdown} />
                   <p className="mt-3 text-xs text-muted-foreground">
                     Source: {job.source?.name ?? "—"} · First seen {formatDate(job.first_seen_at)}
                   </p>

@@ -166,19 +166,12 @@ export function SourcesPanel() {
     return <EmptyState title="Could not load sources" body={errorMessage(sources.error)} />;
 
   const enabled = connected.filter((s) => s.enabled).length;
-  const failing = connected.filter(needsAttention).length;
 
   return (
     <>
-      <div className="mb-4 rounded-xl bg-aqua/30 px-4 py-3 text-sm">
-        Where discovery looks for roles. Every source starts switched off. Before switching one on,
-        check its terms allow automated access and reuse, note any attribution it needs, and its
-        rate limits.{" "}
-        <strong>
-          {enabled} enabled · {connected.length - enabled} off
-          {failing > 0 ? ` · ${failing} need attention` : ""}
-        </strong>
-      </div>
+      <p className="mb-4 text-sm">
+        <strong>{enabled}</strong> enabled
+      </p>
 
       <PlatformSwitches sources={connected} />
 
@@ -292,7 +285,6 @@ function SourceCard({
               {CONNECTOR_LABELS[s.connector] ?? s.connector}
             </span>
           </div>
-          {s.notes && <p className="text-sm text-muted-foreground">{s.notes}</p>}
           {s.requires_secrets.length > 0 && (
             <p className="text-xs text-muted-foreground">
               Needs API keys set by your technical contact: {s.requires_secrets.join(", ")}

@@ -41,7 +41,17 @@ test("application journey: Applied, Interviewing, Offer, Unsuccessful on the Fel
 
   await rejects(fellow(() => db.query("select * from public.fellow_set_application_status($1, 'hired')", [live])), /Choose Applied/);
   await fellow(() => db.query("select * from public.fellow_set_application_status($1, 'interviewing')", [live]));
+  // Admins can see who is interviewing (to support them); Fellows cannot.
+  const interviews = (await admin(() => db.query("select public.admin_list_interviews() as l"))).rows[0].l;
+  assert.equal(interviews.length, 1);
+  assert.equal(interviews[0].user_id, fellowId);
+  assert.equal(interviews[0].job_id, live);
+  assert.ok(interviews[0].email && interviews[0].interviewing_at);
+  await rejects(fellow(() => db.query("select public.admin_list_interviews()")), /Administrator access required/);
+  await rejects(anon(() => db.query("select public.admin_list_interviews()")), /permission denied/);
   await fellow(() => db.query("select * from public.fellow_set_application_status($1, 'offer')", [live]));
+  assert.equal((await admin(() => db.query("select public.admin_list_interviews() as l"))).rows[0].l.length, 0,
+    "only current interviews are listed");
   apps = (await fellow(() => db.query("select * from public.fellow_my_applications()"))).rows;
   assert.equal(apps[0].application_status, "offer");
   const row = (await db.query("select * from public.job_applications where user_id = $1", [fellowId])).rows[0];
@@ -163,4 +173,16 @@ test("system health flags failed and missing scheduled discovery", async () => {
   await db.query("update public.discovery_runs set finished_at = now() - interval '2 days', requested_at = now() - interval '2 days'");
   h = (await admin(() => db.query("select public.admin_system_health() as h"))).rows[0].h;
   assert.ok(h.problems.some((p) => p.kind === "schedule_missed"));
+});
+
+test("contact details for Help and Privacy: public to read, admins only to set", async () => {
+  assert.equal((await anon(() => db.query("select public.get_contact_info() as c"))).rows[0].c, null);
+  await rejects(fellow(() => db.query("select public.admin_set_contact_info('a@b.org')")), /Administrator access required/);
+  await rejects(anon(() => db.query("select public.admin_set_contact_info('a@b.org')")), /permission denied/);
+  await rejects(admin(() => db.query("select public.admin_set_contact_info('not an email')")), /valid email/);
+  await admin(() => db.query("select public.admin_set_contact_info(' Team@Example.org ', 'Frontier team')"));
+  const c = (await anon(() => db.query("select public.get_contact_info() as c"))).rows[0].c;
+  assert.deepEqual(c, { email: "team@example.org", name: "Frontier team" });
+  await admin(() => db.query("select public.admin_set_contact_info('')"));
+  assert.equal((await fellow(() => db.query("select public.get_contact_info() as c"))).rows[0].c, null);
 });

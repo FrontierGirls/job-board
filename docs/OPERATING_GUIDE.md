@@ -26,12 +26,15 @@ You never need Supabase, GitHub or the code for these:
 | Programme reporting | **Insights** tab: Opportunity performance (roles discovered, approved, saved, applications recorded, interviews secured, offers) for the last 30/90 days, 12 months or since launch, weekly charts, results by category, and Fellow feedback on role quality. Applications and interviews are what Fellows record themselves, so treat them as a minimum. |
 | Reports from Fellows | **Insights → Reports from Fellows**: each reported role with the reasons and notes. Check the advert, fix it (Edit) or take it off the board (Remove from Board), then close the report with **Fixed**, **Removed** or **No issue**. Reported roles also carry the **Reported by a Fellow** flag. |
 | Who did what | **Insights → Activity log**: who approved, edited, removed or deleted each role, and when. Tick *Include automatic changes* to see discovery and expiry too. |
-| Discovery health | A banner at the top of Admin appears when the latest run failed or some sources failed, a run is stuck, or the daily scheduled run has not completed for 30 hours. **View runs** opens Discovery Runs. |
+| Discovery health | Check **Discovery Runs** for failed runs; GitHub emails failures (below). |
+| Fellows interviewing | **Insights → Fellows interviewing** lists each Fellow who has set a role to Interviewing, so the team can help them prepare. |
+| Help, Privacy and contact | Public pages at `/help` and `/privacy`. Set the contact address in **Settings → Help and privacy contact**; until then the pages show no email. Have the programme lead review the Privacy page (add retention and data-controller details) before launch. |
+| Fit score | "N% fit" measures only how closely a role matches the fellowship (role, category, skills, level, experience, location, UK eligibility, barriers). Open a role → **How the fit score is made up**. |
 | Clear out closed roles | Review → Rejected, Expired or Removed: **Delete** on a role, or **Delete All** for the whole list. They leave the admin portal but stay in the database, so discovery never adds them again. Live and pending roles cannot be deleted. |
 | Sort roles | Fellows: **Sort by** under the filters (Most relevant, Newest = most recently posted by the employer or job board, Deadline: closing soonest, Deadline: closing latest). Admins: Review → **Filters** → Sort by (same options; Newest = newest added to the database). Roles with no closing date always sort last. |
 | Closing dates | Shown on each role ("Closes 4 Jan 2027 · 19 days left"). Taken from the source when it gives one, otherwise read from an explicit phrase in the advert ("Closing date: …"). Dates read from the advert are flagged **Closing date read from the advert: check it**. Nothing is guessed when no date is stated. |
 | Sources needing attention | Sources → "Needs attention" (enabled sources whose last run failed, with a plain-English hint) |
-| Weekly email/WhatsApp text | Weekly Update Drafts tab (copy and send yourself) |
+| Weekly email/WhatsApp text | **Weekly Update** tab: edit either draft, then Copy and send yourself. Edits are kept in your browser for that set of roles; **Reset** restores the generated text. |
 | Invite Fellows or administrators | People tab → Invite: paste emails, choose Fellow or Administrator. Results show per address. |
 | See who has joined | People tab: "Invited, not signed in yet" / "Joined" (with last sign-in) |
 | Give someone both Fellow and admin access | People → **Give Admin Access** (or invite as "Fellow + Administrator"). Admins always keep the Fellow board, including "Did you apply?" tracking, and switch with **Fellow View / Admin View** at the top. **Remove Admin Access** leaves them a Fellow. |
@@ -139,7 +142,7 @@ your password?" on the sign-in page. The platform stores only email, optional na
 | Invitation email not received | Check spam, or use **New Invitation Link** next to their name and send them the link privately. Ask the technical owner to check the email (SMTP) settings. |
 | A Fellow cannot sign in or forgot their password | People → **Password Reset Link** next to their name → **Create link** → **Copy**, and send it to them privately. It works once, for 24 hours; their old password stops working when they set a new one. |
 | A Fellow reports a dead link | Insights → Reports from Fellows: check the advert, **Remove from Board** if it is gone, then close the report. |
-| Red or yellow discovery banner on Admin | Open **View runs** for the error. If the daily run has not completed, check GitHub → Actions → *Job discovery* (GitHub pauses schedules after 60 days without commits: press *Enable workflow*). |
+| Discovery has not run | Open **Discovery Runs** for the error. If the daily run has not completed, check GitHub → Actions → *Job discovery* (GitHub pauses schedules after 60 days without commits: press *Enable workflow*). |
 
 ### Get an email when scheduled discovery fails
 
@@ -153,6 +156,6 @@ GitHub emails people about failed workflow runs; no extra service is needed. Eac
    hear about failures should be the last person to edit that line (the technical owner can make a one-line commit
    from their account). Check the current recipient in GitHub's documentation if this changes.
 
-The admin banner covers everyone else: it appears whenever the latest run failed or the daily run is overdue.
+Everyone else can check **Discovery Runs** in Admin.
 
 Technical details, deployment and recovery: `docs/SETUP.md`. Developer notes: `docs/DEVELOPER_GUIDE.md`.

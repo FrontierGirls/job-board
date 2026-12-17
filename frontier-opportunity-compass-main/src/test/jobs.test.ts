@@ -26,6 +26,8 @@ import {
   employmentLabel,
   experienceLabel,
   payLabel,
+  allLocations,
+  jobTypeLabel,
 } from "@/lib/jobs";
 import { detailChanges, detailsToForm, validateDetailsForm } from "@/lib/admin";
 import { errorMessage, safeNext } from "@/lib/errors";
@@ -478,5 +480,55 @@ describe("admin details form", () => {
     expect(validateDetailsForm({ ...ok, pay_max: "100" })).toMatch(/below the minimum/);
     expect(validateDetailsForm({ ...ok, pay_period: "unknown" })).toMatch(/per year/);
     expect(validateDetailsForm({ ...ok, pay_currency: "pounds" })).toMatch(/three-letter/);
+  });
+});
+
+describe("standard location format", () => {
+  const loc = (region: FellowJob["region"], location: string | null) =>
+    locationLabel({ region, location });
+  it("shows one tidy place", () => {
+    expect(loc("london", "London, UK, London, United Kingdom")).toBe("London");
+    expect(loc("london", "London, , United Kingdom")).toBe("London");
+    expect(loc("london", "Borough, South East London")).toBe("London");
+    expect(loc("north_west", "Manchester, Greater Manchester")).toBe("Manchester");
+    expect(loc("north_west", null)).toBe("North West England");
+    expect(loc("uk_remote", "Germany, Germany")).toBe("Remote (UK)");
+    expect(loc("unknown", "Utrecht, Utrecht, Nederland")).toBe("Utrecht");
+  });
+  it("summarises long lists instead of printing them", () => {
+    expect(
+      loc(
+        "london",
+        "London, Birmingham, Manchester, Newcastle upon Tyne, Edinburgh, Belfast, , United Kingdom",
+      ),
+    ).toBe("London + 5 more");
+    expect(loc("london", "London or Paris")).toBe("London + 1 more");
+    expect(
+      loc("unknown", "Germany, France, Spain, Italy, Portugal, Netherlands, Ireland, Poland"),
+    ).toBe("Germany + 7 more");
+  });
+  it("lists every place for the details panel", () => {
+    expect(allLocations({ location: "London or Paris" })).toEqual(["London", "Paris"]);
+    expect(allLocations({ location: "London, UK" })).toEqual([]);
+  });
+});
+
+describe("job type label", () => {
+  it("prefers full or part time over the generic Job", () => {
+    expect(jobTypeLabel({ opportunity_type: "job", working_hours: "full_time" })).toBe("Full time");
+    expect(
+      jobTypeLabel({
+        opportunity_type: "job",
+        working_hours: "part_time",
+        employment_basis: "contract",
+      }),
+    ).toBe("Part time · Contract");
+    expect(jobTypeLabel({ opportunity_type: "job", working_hours: "unknown" })).toBe("Job");
+    expect(jobTypeLabel({ opportunity_type: "contract", working_hours: "full_time" })).toBe(
+      "Full time · Contract",
+    );
+    expect(jobTypeLabel({ opportunity_type: "internship", working_hours: "part_time" })).toBe(
+      "Internship · Part time",
+    );
   });
 });

@@ -162,13 +162,6 @@ export function PriorityEmployersPanel() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="max-w-3xl">
           <h2 className="font-display text-xl font-semibold">Priority employers</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Employers the client asked us to watch. Each discovery run searches Adzuna by company
-            (and Reed when a Reed key is set), keeps only adverts whose company is one of the
-            employer&apos;s names, and sends them through the usual rules into Review with a
-            Priority Employer badge. Where no permitted feed exists, set up a careers alert and add
-            roles by hand.
-          </p>
         </div>
         <Button className="shrink-0 rounded-full" onClick={() => setEditing("new")}>
           <Plus className="size-4" />
@@ -281,8 +274,8 @@ function EmployerCard({
         !e.enabled && "opacity-70",
       )}
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 flex-1 basis-48">
           <div className="flex flex-wrap items-center gap-2">
             <Star className="size-4 fill-sunshine text-ink" aria-hidden />
             <h3 className="font-semibold">{e.name}</h3>
@@ -291,7 +284,9 @@ function EmployerCard({
             </Pill>
           </div>
           {e.aliases.length > 0 && (
-            <p className="mt-1 text-xs text-muted-foreground">Also: {e.aliases.join(", ")}</p>
+            <p className="mt-1 break-words text-xs text-muted-foreground">
+              Also: {e.aliases.join(", ")}
+            </p>
           )}
         </div>
         <div className="flex shrink-0 items-center gap-2">
@@ -388,9 +383,6 @@ function EmployerCard({
           </Fact>
         )}
       </dl>
-      {e.notes && (
-        <p className="rounded-lg bg-muted/60 px-3 py-2 text-xs text-muted-foreground">{e.notes}</p>
-      )}
     </li>
   );
 }

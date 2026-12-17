@@ -13,7 +13,7 @@ export const FELLOW_COLUMNS =
 /** Fellow board query: public columns plus the relevance rank (an order, not a score). */
 export const FELLOW_BOARD_COLUMNS = `${FELLOW_COLUMNS}, relevance_rank`;
 
-export const ADMIN_COLUMNS = `${FELLOW_COLUMNS.replace(", source_attribution", "")}, attribution, status, review_flags, fit_score, verification_status, link_status, uk_eligibility, first_seen_at, is_manual, closed_reason, priority_employer_id, possible_duplicate_of, duplicate_match, source:sources(name), priority_employer:priority_employers(name)`;
+export const ADMIN_COLUMNS = `${FELLOW_COLUMNS.replace(", source_attribution", "")}, attribution, status, review_flags, fit_score, verification_status, link_status, uk_eligibility, first_seen_at, is_manual, closed_reason, priority_employer_id, possible_duplicate_of, duplicate_match, fit_breakdown, source:sources(name), priority_employer:priority_employers(name)`;
 
 export type FellowJob = FellowJobRow;
 
@@ -33,6 +33,7 @@ export type AdminJob = Omit<FellowJobRow, "source_attribution" | "relevance_rank
     | "priority_employer_id"
     | "possible_duplicate_of"
     | "duplicate_match"
+    | "fit_breakdown"
   > & { source: { name: string } | null; priority_employer: { name: string } | null };
 
 /** A row shown on a card: Fellow rows, plus admin-only fields when the viewer is an admin. */
@@ -330,10 +331,113 @@ export function northWestPlace(j: Pick<BoardJob, "region" | "location">): string
   return null;
 }
 
-export const locationLabel = (j: Pick<BoardJob, "region" | "location">) =>
-  j.region === "unknown" && j.location
-    ? j.location
-    : (northWestPlace(j) ?? label(REGION_LABELS, j.region));
+// ---------------------------------------------------------------- standard location format
+
+// Country names and qualifiers that are not a place a Fellow would travel to.
+// prettier-ignore
+const COUNTRY_WORDS = new Set(
+  [
+    "uk", "u.k.", "united kingdom", "england", "great britain", "gb", "britain",
+    "germany", "deutschland", "netherlands", "nederland", "the netherlands", "france", "spain", "españa",
+    "ireland", "italy", "portugal", "poland", "belgium", "sweden", "denmark", "norway", "finland",
+    "austria", "switzerland", "czechia", "czech republic", "greece", "romania", "hungary", "estonia",
+    "latvia", "lithuania", "luxembourg", "croatia", "bulgaria", "slovakia", "slovenia", "cyprus", "malta",
+    "usa", "us", "united states", "canada", "india", "australia",
+    "europe", "emea", "eu", "dach", "worldwide", "global", "anywhere",
+  ],
+);
+const NOT_A_PLACE =
+  /^(remote|hybrid|on[- ]?site|in office|office|uk only|remote job|flexible|multiple locations)$/i;
+
+/** The places and countries named in an advertised location, cleaned and without repeats. */
+export function parseLocation(location: string | null | undefined): {
+  places: string[];
+  countries: string[];
+  alternatives: boolean;
+} {
+  const text = (location ?? "").replace(/\([^)]*\)/g, " ");
+  const tokens = text
+    .split(/,|;|\/|\||•|\s+or\s+|\s+and\s+|\s+-\s+/i)
+    .map((t) => t.replace(/\s+/g, " ").replace(/^[\s.]+|[\s.]+$/g, ""))
+    .filter((t) => t && !NOT_A_PLACE.test(t));
+  const places: string[] = [];
+  const countries: string[] = [];
+  const seen = new Set<string>();
+  for (const t of tokens) {
+    const key = t.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    (COUNTRY_WORDS.has(key) ? countries : places).push(t);
+  }
+  return { places, countries, alternatives: /\s+or\s+/i.test(text) };
+}
+
+/**
+ * One location format everywhere: "London", "Manchester", "Remote (UK)", "North West England",
+ * "Utrecht", plus "+ 3 more" when the advert lists several places. Never the advert's raw list.
+ */
+export function locationLabel(j: Pick<BoardJob, "region" | "location">): string {
+  const { places, countries, alternatives } = parseLocation(j.location);
+  let primary: string;
+  switch (j.region) {
+    case "london":
+      primary = "London";
+      break;
+    case "north_west":
+      primary = northWestPlace(j) ?? "North West England";
+      break;
+    case "uk_remote":
+      return "Remote (UK)";
+    case "uk_other":
+      primary = places[0] ?? "Elsewhere in the UK";
+      break;
+    default:
+      primary = places[0] ?? countries[0] ?? label(REGION_LABELS, j.region);
+  }
+  const p = primary.toLowerCase();
+  // A short list ("Borough, South East London") describes one place; three or more places, or
+  // explicit alternatives ("London or Paris"), are several.
+  const several = places.length >= 3 || alternatives;
+  let more = several
+    ? places.filter((x) => !x.toLowerCase().includes(p) && !p.includes(x.toLowerCase())).length
+    : 0;
+  if (more === 0 && places.length === 0 && countries.length > 1 && primary === countries[0])
+    more = countries.length - 1;
+  return more > 0 ? `${primary} + ${more} more` : primary;
+}
+
+/** Every place the advert lists, when it lists more than one (shown in the role's details). */
+export function allLocations(j: Pick<BoardJob, "location">): string[] {
+  const { places, countries } = parseLocation(j.location);
+  if (places.length > 1) return places;
+  return places.length === 0 && countries.length > 1 ? countries : [];
+}
+
+/** "Full time", "Part time · Contract", "Internship · Part time"; "Job" only when nothing is stated. */
+export function jobTypeLabel(
+  j: Pick<BoardJob, "opportunity_type"> &
+    Partial<Pick<BoardJob, "working_hours" | "employment_basis">>,
+): string {
+  const hours =
+    j.working_hours && j.working_hours !== "unknown" ? WORKING_HOURS_LABELS[j.working_hours] : null;
+  const basis =
+    j.employment_basis && !["unknown", "permanent"].includes(j.employment_basis)
+      ? EMPLOYMENT_BASIS_LABELS[j.employment_basis]
+      : null;
+  if (
+    j.opportunity_type === "job" ||
+    j.opportunity_type === "contract" ||
+    j.opportunity_type === "freelance"
+  ) {
+    const parts = [
+      hours,
+      basis ?? (j.opportunity_type !== "job" ? OPPORTUNITY_LABELS[j.opportunity_type] : null),
+    ];
+    const text = parts.filter(Boolean).join(" · ");
+    return text || label(OPPORTUNITY_LABELS, j.opportunity_type);
+  }
+  return [label(OPPORTUNITY_LABELS, j.opportunity_type), hours].filter(Boolean).join(" · ");
+}
 
 export const eligibilitySummary = (j: Pick<BoardJob, "seniority" | "workplace_type">) =>
   `${label(SENIORITY_LABELS, j.seniority)} • ${label(WORKPLACE_LABELS, j.workplace_type)}`;
@@ -569,14 +673,14 @@ export function filterJobs(jobs: BoardJob[], f: Filters, now?: Date): BoardJob[]
 
 const deadlineText = (j: Pick<BoardJob, "deadline">) =>
   j.deadline ? `Closes ${formatDate(j.deadline)}` : "Deadline not stated";
-const typeText = (j: Pick<BoardJob, "opportunity_type">) =>
-  label(OPPORTUNITY_LABELS, j.opportunity_type);
+const typeText = (j: FellowJob) => jobTypeLabel(j);
+const payText = (j: FellowJob) => payLabel(j) ?? "Pay not stated";
 const companyText = (j: Pick<BoardJob, "company">) => j.company ?? "Employer not stated";
 
 export function emailDraft(jobs: FellowJob[]): string {
   const lines = jobs.map(
     (j, i) =>
-      `${i + 1}. ${j.title} — ${companyText(j)}\n   ${locationLabel(j)} · ${typeText(j)} · ${j.salary ?? "Salary not stated"} · ${deadlineText(j)}\n   ${excerpt(j.description, 200)}\n   Apply: ${j.apply_url}`,
+      `${i + 1}. ${j.title} — ${companyText(j)}\n   ${locationLabel(j)} · ${typeText(j)} · ${payText(j)} · ${deadlineText(j)}\n   ${excerpt(j.description, 200)}\n   Apply: ${j.apply_url}`,
   );
   return `Subject: Frontier Jobs — This Week's Opportunities (${jobs.length})\n\nHi Fellows,\n\nHere are this week's hand-reviewed tech opportunities from across the UK:\n\n${lines.join("\n\n")}\n\nAs always, check eligibility on each listing before applying. Reply to this email if you'd like support with an application.\n\nBest wishes,\nThe Women into Frontier Tech team`;
 }
@@ -585,7 +689,7 @@ export function whatsappDraft(jobs: FellowJob[]): string {
   return `*Frontier Jobs — this week* 🚀\n\n${jobs
     .map(
       (j) =>
-        `• *${j.title}* @ ${companyText(j)} (${locationLabel(j)}) — ${j.salary ?? "Salary not stated"} — ${deadlineText(j)}\n  ${j.apply_url}`,
+        `• *${j.title}* @ ${companyText(j)} (${locationLabel(j)}) — ${payText(j)} — ${deadlineText(j)}\n  ${j.apply_url}`,
     )
     .join("\n")}\n\nCheck eligibility before applying. Good luck! 💛`;
 }

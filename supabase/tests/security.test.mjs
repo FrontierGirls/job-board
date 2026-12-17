@@ -115,7 +115,7 @@ test("fellows cannot see pending jobs, private tables or admin/ingestion functio
   // Fellow functions need a signed-in member; internal helpers are callable by nobody in the browser.
   for (const call of ["admin_duplicate_details(gen_random_uuid())", "admin_resolve_duplicate(gen_random_uuid(), true)",
     "admin_list_reports()", "admin_resolve_reports(gen_random_uuid(), 'fixed')", "admin_insights()",
-    "admin_activity_log()", "admin_system_health()"]) {
+    "admin_activity_log()", "admin_system_health()", "admin_list_interviews()"]) {
     await rejects(fellow(() => db.query(`select public.${call}`)), /Administrator access required/);
     await rejects(anon(() => db.query(`select public.${call}`)), /permission denied/);
   }

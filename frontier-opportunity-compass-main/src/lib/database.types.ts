@@ -119,6 +119,8 @@ export type JobRow = {
   external_refs: string[];
   /** Internal duplicate detection result; never shown to Fellows. */
   duplicate_match: Json;
+  /** How the fit score was made up (ingestion scoring.py); admins only. */
+  fit_breakdown: Json;
 } & ListingDetails;
 
 export type FellowJobRow = {
@@ -566,6 +568,12 @@ export type Database = {
         Returns: ActivityRow[];
       };
       admin_system_health: { Args: never; Returns: Json };
+      get_contact_info: { Args: never; Returns: Json };
+      admin_list_interviews: {
+        Args: never;
+        Returns: Json;
+      };
+      admin_set_contact_info: { Args: { p_email: string; p_name?: string | null }; Returns: Json };
       admin_approve_job: {
         Args: { p_job_id: string; p_checklist: Json; p_note?: string | null };
         Returns: JobRow;

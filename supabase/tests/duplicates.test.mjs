@@ -139,8 +139,10 @@ test("extracted details are stored, refreshed, locked by admin edits and shown t
     working_hours: "full_time", employment_basis: "contract",
     pay_min: 600, pay_max: null, pay_currency: "GBP", pay_period: "day",
     review_flags: ["unknown_deadline", "pay_period_inferred"],
+    fit_score: 72, fit_breakdown: { role_match: 25, level: 20, barriers: -5 },
   })]);
   let j = await byExt("a-pay");
+  assert.deepEqual(j.fit_breakdown, { role_match: 25, level: 20, barriers: -5 });
   assert.deepEqual([j.experience_min_years, j.qualifications, j.languages, j.working_hours, j.employment_basis],
     [3, ["PRINCE2"], ["Welsh"], "full_time", "contract"]);
   assert.deepEqual([Number(j.pay_min), j.pay_currency, j.pay_period], [600, "GBP", "day"]);
@@ -170,7 +172,7 @@ test("extracted details are stored, refreshed, locked by admin edits and shown t
   const row = (await fellow(() => db.query("select * from public.fellow_jobs where id = $1", [j.id]))).rows[0];
   for (const col of ["experience_min_years", "qualifications", "languages", "working_hours", "employment_basis",
     "pay_min", "pay_max", "pay_currency", "pay_period"]) assert.ok(col in row, `${col} is shown to Fellows`);
-  for (const col of ["duplicate_match", "possible_duplicate_of", "external_refs", "canonical_apply_url", "fit_score",
+  for (const col of ["duplicate_match", "possible_duplicate_of", "external_refs", "canonical_apply_url", "fit_score", "fit_breakdown",
     "review_flags", "status"]) assert.ok(!(col in row), `${col} must not be exposed`);
   assert.equal(row.pay_period, "day");
 });

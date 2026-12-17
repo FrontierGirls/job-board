@@ -27,7 +27,7 @@ from .classify import (
 )
 from .extract import employment_basis, experience_years, languages, qualifications, resolve_pay, working_hours
 from .models import NormalisedJob, RawJob, RoleFamily, Source
-from .scoring import fit_score
+from .scoring import fit_breakdown, fit_score
 
 # Defaults = the agreed criteria. Admins can change both lists in Settings (app_settings);
 # "outside_uk" can never be selected (the database rejects it).
@@ -184,5 +184,6 @@ def evaluate(
         pay_currency=pay.currency if pay else None,
         pay_period=pay.period if pay else "unknown",
     )
-    job.fit_score = fit_score(job, family, now)
+    job.fit_breakdown = fit_breakdown(job, family)
+    job.fit_score = max(0, min(100, sum(job.fit_breakdown.values())))
     return Decision(True, None, job, flags)

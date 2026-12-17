@@ -169,6 +169,16 @@ supabase.from('discovery_runs').select('*, sources:discovery_run_sources(*, sour
   (newest first; system events only when asked).
 - `rpc('admin_system_health')` → `{ ok, problems[], last_run, last_scheduled_success_at }`. Problems: `run_failed`,
   `sources_failed`, `run_stuck` (over 2 h), `schedule_missed` (no completed scheduled run in 30 h).
+  (The Lovable admin no longer shows a banner for this; GitHub failure emails remain.)
+- `rpc('admin_list_interviews')` → Fellows whose application is currently at `interviewing`: `user_id`, `full_name`,
+  `email`, `job_id`, `title`, `company`, `apply_url`, `applied_at`, `interviewing_at`. Admin only. Fellows are told
+  on the Privacy page that recording an interview shares it with administrators.
+- `rpc('get_contact_info')` → `{ email, name }` or null: the Help/Privacy contact. Readable by anyone (shown before
+  sign-in). `rpc('admin_set_contact_info', { p_email, p_name? })` sets it; an empty email removes it.
+- `jobs.fit_score` measures **fit only** (0–100): role match 20, core category 15, training skills 20, level 15,
+  experience asked for 10, location 10, UK eligibility 10, minus up to 15 for barriers (security clearance, PhD,
+  another language). Freshness and deadlines are not part of it. `jobs.fit_breakdown` (jsonb, admin only, never in
+  `fellow_jobs`) stores the points per part.
 
 ### Frontends using these operations
 

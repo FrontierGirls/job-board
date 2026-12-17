@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ChevronDown, LogOut, Settings2, UserRound } from "lucide-react";
+import { ChevronDown, LifeBuoy, LogOut, Settings2, UserRound } from "lucide-react";
 
 import { FrontierLogo } from "@/components/app/brand";
 import { Button } from "@/components/ui/button";
@@ -166,6 +166,12 @@ export function AppHeader({
                 <DropdownMenuItem asChild className="rounded-xl md:hidden">
                   <Link to="/jobs" search={{ tab: "applied" }}>
                     My applications
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild className="rounded-xl">
+                  <Link to="/help">
+                    <LifeBuoy className="size-4" />
+                    Help and support
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />

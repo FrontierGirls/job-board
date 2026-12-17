@@ -4,6 +4,7 @@ import { toast } from "sonner";
 
 import { AuthShell, FormMessage } from "@/components/app/auth-shell";
 import { FullPageMessage, Redirect } from "@/components/app/require-auth";
+import { PasswordInput } from "@/components/app/password-input";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/lib/auth";
@@ -52,9 +53,8 @@ function SetPasswordPage() {
           <label htmlFor="password" className="text-sm font-medium">
             New password
           </label>
-          <Input
+          <PasswordInput
             id="password"
-            type="password"
             autoComplete="new-password"
             minLength={MIN_LENGTH}
             required
@@ -68,9 +68,8 @@ function SetPasswordPage() {
           <label htmlFor="confirm" className="text-sm font-medium">
             Confirm password
           </label>
-          <Input
+          <PasswordInput
             id="confirm"
-            type="password"
             autoComplete="new-password"
             required
             value={confirm}
