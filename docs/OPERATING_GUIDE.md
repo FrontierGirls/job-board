@@ -20,7 +20,13 @@ You never need Supabase, GitHub or the code for these:
 | Add an employer job board | Sources → Add Employer Board: paste any job advert link from Greenhouse, Lever, Ashby or SmartRecruiters |
 | Priority employers (Meta, Deloitte, NatWest Group, PwC UK, SAP, Siemens and the others the client named) | **Priority Employers** tab: what each is searched with, last result, roles found, coverage (direct feed, aggregator, manual monitoring, permission needed). Add, edit, switch on/off, or remove (bin icon) when an employer is no longer a priority: its roles stay, without the badge. In Review, **Priority Only** shows just their roles; each has a **Priority Employer** badge. |
 | Adzuna API limits | Settings → Freshness and checks: calls per run (60), per day (250), week (1,000), month (2,500). Discovery stops before going over any of them. |
-| Fellow features | Fellows can **save** roles (bookmark on each card; Saved tab), track applications, and change their display name or password on the **Account** page (menu at the top right). Saved roles and applications are private to each Fellow and are not shown in the admin portal. |
+| Fellow features | Fellows can **save** roles (bookmark on each card; Saved tab), track applications through **Applied, Interviewing, Offer, Unsuccessful** (My applications), rate a role **Good fit / Not relevant**, **report a problem** with a role (broken link, closed advert, wrong details), set **job preferences** (categories, locations, work arrangements) on the **Account** page, and change their display name or password. Their individual saves, applications, preferences and feedback are private; admins see only totals in Insights. |
+| Possible duplicates | Review: roles that may repeat one already found carry **Possible duplicate** and a **Compare** button. **Approve** on such a role opens the comparison first: both roles side by side with why they matched (same employer or alias, same link, same job ID or reference, similar title or description, location). Choose **Approve anyway**, **Reject as duplicate** or **Not a duplicate** (it will not be flagged against that role again). The exact same advert found on another board (same application link, same employer job ID, or same employer and reference number) never reaches the queue: it is linked to the existing role and shown on it as **Also listed on…**. Discovery Runs shows how many were linked. |
+| Details read from the advert | Roles show required experience, mandatory qualifications, languages, permanent/contract/temporary, full or part time, and pay with its period (a £600-a-day contract shows "£600 per day", never an annual estimate). Correct any of them under **Edit → Details read from the advert**. Flags to check: **Pay period worked out from the amount**, **Pay period not stated**, **UK eligibility read from the advert**. |
+| Programme reporting | **Insights** tab: Opportunity performance (roles discovered, approved, saved, applications recorded, interviews secured, offers) for the last 30/90 days, 12 months or since launch, weekly charts, results by category, and Fellow feedback on role quality. Applications and interviews are what Fellows record themselves, so treat them as a minimum. |
+| Reports from Fellows | **Insights → Reports from Fellows**: each reported role with the reasons and notes. Check the advert, fix it (Edit) or take it off the board (Remove from Board), then close the report with **Fixed**, **Removed** or **No issue**. Reported roles also carry the **Reported by a Fellow** flag. |
+| Who did what | **Insights → Activity log**: who approved, edited, removed or deleted each role, and when. Tick *Include automatic changes* to see discovery and expiry too. |
+| Discovery health | A banner at the top of Admin appears when the latest run failed or some sources failed, a run is stuck, or the daily scheduled run has not completed for 30 hours. **View runs** opens Discovery Runs. |
 | Clear out closed roles | Review → Rejected, Expired or Removed: **Delete** on a role, or **Delete All** for the whole list. They leave the admin portal but stay in the database, so discovery never adds them again. Live and pending roles cannot be deleted. |
 | Sort roles | Fellows: **Sort by** under the filters (Most relevant, Newest = most recently posted by the employer or job board, Deadline: closing soonest, Deadline: closing latest). Admins: Review → **Filters** → Sort by (same options; Newest = newest added to the database). Roles with no closing date always sort last. |
 | Closing dates | Shown on each role ("Closes 4 Jan 2027 · 19 days left"). Taken from the source when it gives one, otherwise read from an explicit phrase in the advert ("Closing date: …"). Dates read from the advert are flagged **Closing date read from the advert: check it**. Nothing is guessed when no date is stated. |
@@ -132,6 +138,21 @@ your password?" on the sign-in page. The platform stores only email, optional na
 | Nothing new in the queue | Check at least one source is enabled and the latest run completed. Quiet weeks happen. |
 | Invitation email not received | Check spam, or use **New Invitation Link** next to their name and send them the link privately. Ask the technical owner to check the email (SMTP) settings. |
 | A Fellow cannot sign in or forgot their password | People → **Password Reset Link** next to their name → **Create link** → **Copy**, and send it to them privately. It works once, for 24 hours; their old password stops working when they set a new one. |
-| A Fellow reports a dead link | Open the job in Admin → Unpublish / archive. |
+| A Fellow reports a dead link | Insights → Reports from Fellows: check the advert, **Remove from Board** if it is gone, then close the report. |
+| Red or yellow discovery banner on Admin | Open **View runs** for the error. If the daily run has not completed, check GitHub → Actions → *Job discovery* (GitHub pauses schedules after 60 days without commits: press *Enable workflow*). |
+
+### Get an email when scheduled discovery fails
+
+GitHub emails people about failed workflow runs; no extra service is needed. Each administrator who should be told:
+
+1. Must be able to see the repository on GitHub (ask the technical owner to add them, read access is enough).
+2. GitHub → profile picture → **Settings** → **Notifications** → **System** → **Actions**: tick **Email** and
+   **Only notify for failed workflows**.
+3. GitHub sends failure emails for *scheduled* runs to the person who last changed the schedule (the `cron` line in
+   `.github/workflows/discovery.yml`), and for manual runs to whoever started them. So the administrator who should
+   hear about failures should be the last person to edit that line (the technical owner can make a one-line commit
+   from their account). Check the current recipient in GitHub's documentation if this changes.
+
+The admin banner covers everyone else: it appears whenever the latest run failed or the daily run is overdue.
 
 Technical details, deployment and recovery: `docs/SETUP.md`. Developer notes: `docs/DEVELOPER_GUIDE.md`.

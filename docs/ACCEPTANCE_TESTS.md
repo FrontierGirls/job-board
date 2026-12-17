@@ -30,7 +30,7 @@ that were not observed (e.g. the 30+ verified live roles target).
 | FR20 | Best 8–10 for email/WhatsApp | **Out of scope** (client drafts manually; All jobs → Published lists recent approvals) | n/a |
 | FR21 | Replaceable frontend over a documented backend | `docs/BACKEND_CONTRACT.md`, `database.types.ts` | Review |
 | FR22 | Verify employer, link, listing, eligibility before publishing; keep verification status | approval checklist (`admin_approve_job`), link checks, `verification` | DB: checklist test; manual M4 |
-| FR23 | Saved jobs / tracking / recommendations | Deferred (post-MVP) | n/a |
+| FR23 | Saved jobs / tracking / recommendations | Saved roles (0800); application stages Applied/Interviewing/Offer/Unsuccessful, reports, preferences, feedback (`20261217000200`); recommendations = preferred roles first | DB: `engagement.test.mjs`; browser journey (local) |
 
 ## Non-functional
 
@@ -71,3 +71,12 @@ Use one admin account and one Fellow account (a second browser or private window
 | Weekly operating time < 45 min | | |
 | Two pilot updates with volunteers | | |
 | 95% successful scheduled runs | | Once scheduling is enabled |
+
+## Added 17 Dec 2026
+
+| Area | Code | Tests |
+|---|---|---|
+| Duplicate detection (aliases, canonical links, ATS IDs, reference numbers, descriptions, locations); certain duplicates linked, uncertain shown side by side | `20261217000100_extraction_and_duplicates.sql`, `duplicates.tsx` | `duplicates.test.mjs`; browser compare dialog (local) |
+| Extraction: experience, seniority, qualifications, UK remote eligibility, languages, hours and basis, pay vs day rates | `ingestion/frontier_ingest/extract.py`, `classify.py`, `filters.py` | `test_extract.py`, `test_filters.py` |
+| Admin insights, activity log, reports, discovery health banner | `20261217000200_fellow_engagement_and_insights.sql`, `insights.tsx` | `engagement.test.mjs`; browser journey (local) |
+

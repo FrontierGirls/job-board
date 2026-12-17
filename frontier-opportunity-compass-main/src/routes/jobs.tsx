@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { LayoutGrid, MapPin, RotateCcw, Search, X } from "lucide-react";
+import { LayoutGrid, MapPin, RotateCcw, Search, Sparkles, X } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 
 import { AppHeader, type FellowTab } from "@/components/app/app-header";
@@ -9,6 +9,14 @@ import {
   MyApplicationsList,
   useMyApplications,
 } from "@/components/app/applications";
+import {
+  FeedbackPanel,
+  ReportButton,
+  StageSelect,
+  hasPreferences,
+  matchesPreferences,
+  useMyPreferences,
+} from "@/components/app/engagement";
 import { EmptyState, JobCard, JobSheet } from "@/components/app/job-ui";
 import { RequireAuth } from "@/components/app/require-auth";
 import {
@@ -230,18 +238,38 @@ function FellowBoard() {
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
   const [openId, setOpenId] = useState<string | null>(null);
   const [askApplied, setAskApplied] = useState<BoardJob | null>(null);
+  const [onlyPreferred, setOnlyPreferred] = useState(false);
   const query = useQuery({ queryKey: ["fellow", "jobs"], queryFn: fetchFellowJobs });
   const applications = useMyApplications();
   const saved = useMySavedJobs();
+  const preferences = useMyPreferences();
+  const prefs = hasPreferences(preferences.data) ? preferences.data : null;
 
   const jobs = useMemo(() => query.data ?? [], [query.data]);
-  const visible = useMemo(
-    () => rankBySearch(sortJobs(filterJobs(jobs, filters), filters.sort), filters.q),
-    [jobs, filters],
+  const visible = useMemo(() => {
+    let list = sortJobs(filterJobs(jobs, filters), filters.sort);
+    if (prefs) {
+      if (onlyPreferred) list = list.filter((j) => matchesPreferences(j, prefs));
+      // "Most relevant" shows the roles that match the Fellow's preferences first.
+      else if (filters.sort === "Most relevant")
+        list = [
+          ...list.filter((j) => matchesPreferences(j, prefs)),
+          ...list.filter((j) => !matchesPreferences(j, prefs)),
+        ];
+    }
+    return rankBySearch(list, filters.q);
+  }, [jobs, filters, prefs, onlyPreferred]);
+  const preferredCount = useMemo(
+    () => (prefs ? jobs.filter((j) => matchesPreferences(j, prefs)).length : 0),
+    [jobs, prefs],
   );
   const options = useMemo(() => filterOptions(jobs), [jobs]);
   const appliedAt = useMemo(
     () => new Map((applications.data ?? []).map((a) => [a.job_id, a.applied_at])),
+    [applications.data],
+  );
+  const stageOfJob = useMemo(
+    () => new Map((applications.data ?? []).map((a) => [a.job_id, a.application_status])),
     [applications.data],
   );
   const savedIds = useMemo(() => new Set((saved.data ?? []).map((s) => s.job_id)), [saved.data]);
@@ -258,7 +286,8 @@ function FellowBoard() {
     filters.q !== "" ||
     filters.family !== "All" ||
     filters.location !== "All" ||
-    filters.type !== "All";
+    filters.type !== "All" ||
+    onlyPreferred;
 
   // Clicking Apply opens the employer's page in a new tab; we ask on return whether they
   // applied, unless the role is already in their list.
@@ -392,11 +421,40 @@ function FellowBoard() {
                   )}
                 </p>
                 <div className="flex flex-wrap items-center gap-2">
+                  {prefs ? (
+                    <button
+                      type="button"
+                      aria-pressed={onlyPreferred}
+                      onClick={() => setOnlyPreferred((v) => !v)}
+                      className={cn(
+                        "inline-flex h-10 items-center gap-1.5 rounded-full border px-4 text-sm font-medium transition-transform duration-300 ease-[var(--ease-spring)] hover:-translate-y-0.5 hover:border-ink/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 active:scale-[0.97]",
+                        onlyPreferred ? "border-ink bg-ink text-white" : "border-border bg-card",
+                      )}
+                    >
+                      <Sparkles className="size-4" aria-hidden />
+                      My preferences
+                      <span className="text-xs opacity-70">({preferredCount})</span>
+                    </button>
+                  ) : (
+                    preferences.isSuccess && (
+                      <Link
+                        to="/account"
+                        hash="preferences"
+                        className="inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-muted-foreground underline-offset-4 hover:text-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink active:scale-[0.97]"
+                      >
+                        <Sparkles className="size-4" aria-hidden />
+                        Set your preferences
+                      </Link>
+                    )
+                  )}
                   {filtered && (
                     <Button
                       variant="ghost"
                       className="h-10 rounded-full"
-                      onClick={() => setFilters((f) => ({ ...EMPTY_FILTERS, sort: f.sort }))}
+                      onClick={() => {
+                        setOnlyPreferred(false);
+                        setFilters((f) => ({ ...EMPTY_FILTERS, sort: f.sort }));
+                      }}
                     >
                       <RotateCcw className="size-4" aria-hidden />
                       Clear filters
@@ -440,7 +498,13 @@ function FellowBoard() {
                   title="No roles match"
                   body="Try a different keyword or clear your filters."
                   action={
-                    <Button className="rounded-full" onClick={() => setFilters(EMPTY_FILTERS)}>
+                    <Button
+                      className="rounded-full"
+                      onClick={() => {
+                        setOnlyPreferred(false);
+                        setFilters(EMPTY_FILTERS);
+                      }}
+                    >
                       Clear filters
                     </Button>
                   }
@@ -496,6 +560,27 @@ function FellowBoard() {
         admin={false}
         onClose={() => setOpenId(null)}
         appliedAt={open ? appliedAt.get(open.id) : undefined}
+        extras={
+          open ? (
+            <>
+              {stageOfJob.get(open.id) && (
+                <section
+                  aria-label="Your application"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted/60 p-4"
+                >
+                  <p className="text-sm font-semibold">Your application</p>
+                  <StageSelect
+                    jobId={open.id}
+                    title={open.title}
+                    value={stageOfJob.get(open.id) ?? "applied"}
+                  />
+                </section>
+              )}
+              <FeedbackPanel job={open} />
+              <ReportButton job={open} />
+            </>
+          ) : undefined
+        }
         actions={
           open ? (
             <SaveButton

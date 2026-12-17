@@ -7,13 +7,13 @@ import type { FellowJobRow, JobRow, JobStatus, Region } from "@/lib/database.typ
 
 /** Columns the Fellow board reads. Matches the public columns of `fellow_jobs`. */
 export const FELLOW_COLUMNS =
-  "id, title, company, location, region, workplace_type, opportunity_type, seniority, role_family, description, salary, apply_url, posted_at, deadline, eligibility_notes, sponsorship, source_attribution, published_at";
+  "id, title, company, location, region, workplace_type, opportunity_type, seniority, role_family, description, salary, apply_url, posted_at, deadline, eligibility_notes, sponsorship, source_attribution, published_at, experience_min_years, experience_max_years, qualifications, languages, working_hours, employment_basis, pay_min, pay_max, pay_currency, pay_period";
 
 /** Columns the admin review reads from `jobs` (admin-only via RLS). */
 /** Fellow board query: public columns plus the relevance rank (an order, not a score). */
 export const FELLOW_BOARD_COLUMNS = `${FELLOW_COLUMNS}, relevance_rank`;
 
-export const ADMIN_COLUMNS = `${FELLOW_COLUMNS.replace(", source_attribution", "")}, attribution, status, review_flags, fit_score, verification_status, link_status, uk_eligibility, first_seen_at, is_manual, closed_reason, priority_employer_id, source:sources(name), priority_employer:priority_employers(name)`;
+export const ADMIN_COLUMNS = `${FELLOW_COLUMNS.replace(", source_attribution", "")}, attribution, status, review_flags, fit_score, verification_status, link_status, uk_eligibility, first_seen_at, is_manual, closed_reason, priority_employer_id, possible_duplicate_of, duplicate_match, source:sources(name), priority_employer:priority_employers(name)`;
 
 export type FellowJob = FellowJobRow;
 
@@ -31,6 +31,8 @@ export type AdminJob = Omit<FellowJobRow, "source_attribution" | "relevance_rank
     | "is_manual"
     | "closed_reason"
     | "priority_employer_id"
+    | "possible_duplicate_of"
+    | "duplicate_match"
   > & { source: { name: string } | null; priority_employer: { name: string } | null };
 
 /** A row shown on a card: Fellow rows, plus admin-only fields when the viewer is an admin. */
@@ -101,7 +103,92 @@ export const FLAG_LABELS: Record<string, string> = {
   possible_duplicate: "Possible duplicate",
   link_unverified: "Link not verified",
   link_broken: "Link broken",
+  duplicate: "Duplicate of an existing role",
+  uk_eligibility_from_advert: "UK eligibility read from the advert: check it",
+  pay_period_inferred: "Pay period worked out from the amount: check it",
+  pay_period_unclear: "Pay period not stated",
+  fellow_report: "Reported by a Fellow",
 };
+
+export const WORKING_HOURS_LABELS: Record<string, string> = {
+  full_time: "Full time",
+  part_time: "Part time",
+  unknown: "Hours not stated",
+};
+export const EMPLOYMENT_BASIS_LABELS: Record<string, string> = {
+  permanent: "Permanent",
+  fixed_term: "Fixed term",
+  contract: "Contract",
+  temporary: "Temporary",
+  freelance: "Freelance",
+  unknown: "Basis not stated",
+};
+export const PAY_PERIOD_LABELS: Record<string, string> = {
+  year: "per year",
+  month: "per month",
+  week: "per week",
+  day: "per day",
+  hour: "per hour",
+};
+
+const CURRENCY_SYMBOLS: Record<string, string> = { GBP: "£", EUR: "€", USD: "$" };
+
+function money(amount: number, currency: string | null | undefined): string {
+  const symbol = CURRENCY_SYMBOLS[currency ?? "GBP"];
+  const n = amount.toLocaleString("en-GB", { maximumFractionDigits: amount % 1 ? 2 : 0 });
+  return symbol ? `${symbol}${n}` : `${n} ${currency}`;
+}
+
+/**
+ * Pay as the advert states it: "£600 per day", "£40,000–£45,000 per year". A day rate stays a day
+ * rate (it is never turned into an annual estimate). Falls back to the stored salary text, which
+ * ingestion only keeps when it has no unexplained figures.
+ */
+export function payLabel(
+  j: Pick<BoardJob, "salary"> &
+    Partial<Pick<BoardJob, "pay_min" | "pay_max" | "pay_currency" | "pay_period">>,
+): string | null {
+  const min = j.pay_min == null ? null : Number(j.pay_min);
+  const max = j.pay_max == null ? null : Number(j.pay_max);
+  const period =
+    j.pay_period && j.pay_period !== "unknown" ? PAY_PERIOD_LABELS[j.pay_period] : null;
+  if ((min != null || max != null) && period) {
+    const range =
+      min != null && max != null && max !== min
+        ? `${money(min, j.pay_currency)}–${money(max, j.pay_currency)}`
+        : min != null
+          ? money(min, j.pay_currency)
+          : `Up to ${money(max as number, j.pay_currency)}`;
+    return `${range} ${period}`;
+  }
+  return j.salary?.trim() || null;
+}
+
+/** "3+ years' experience", "2–4 years' experience", or null when the advert does not say. */
+export function experienceLabel(
+  j: Partial<Pick<BoardJob, "experience_min_years" | "experience_max_years">>,
+): string | null {
+  const min = j.experience_min_years ?? null;
+  const max = j.experience_max_years ?? null;
+  if (min == null && max == null) return null;
+  if (min != null && max != null && max > min) return `${min}–${max} years' experience`;
+  if (min == null) return `Up to ${max} years' experience`;
+  if (min === 0) return "No experience required";
+  return `${min}+ ${min === 1 ? "year's" : "years'"} experience`;
+}
+
+/** "Contract · Full time", or null when neither is stated. */
+export function employmentLabel(
+  j: Partial<Pick<BoardJob, "employment_basis" | "working_hours">>,
+): string | null {
+  const parts = [
+    j.employment_basis && j.employment_basis !== "unknown"
+      ? EMPLOYMENT_BASIS_LABELS[j.employment_basis]
+      : null,
+    j.working_hours && j.working_hours !== "unknown" ? WORKING_HOURS_LABELS[j.working_hours] : null,
+  ].filter(Boolean);
+  return parts.length ? parts.join(" · ") : null;
+}
 
 export const CHECKLIST = [
   {

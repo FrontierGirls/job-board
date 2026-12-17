@@ -202,7 +202,11 @@ function RunCard({ run }: { run: RunWithSources }) {
         <p className="mt-2 text-sm">
           <strong>{n("new")}</strong> new for review · {n("updated")} refreshed · {n("matched")}{" "}
           matched of {n("fetched")} fetched · {n("flagged")} flagged · {n("possible_duplicates")}{" "}
-          possible duplicates · {expired} expired
+          possible duplicates
+          {n("duplicates_linked")
+            ? ` · ${n("duplicates_linked")} already listed (linked, not queued)`
+            : ""}{" "}
+          · {expired} expired
         </p>
       )}
       {stats["note"] ? <p className="mt-1 text-sm">{String(stats["note"])}</p> : null}

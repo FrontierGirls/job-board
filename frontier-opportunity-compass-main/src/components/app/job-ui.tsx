@@ -7,12 +7,14 @@ import {
   ExternalLink,
   Flag,
   GraduationCap,
+  Languages,
   Link2,
   MapPin,
   PoundSterling,
   RotateCcw,
   Search,
   ShieldCheck,
+  Timer,
 } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 
@@ -45,7 +47,10 @@ import {
   WORKPLACE_LABELS,
   daysUntil,
   eligibilitySummary,
+  employmentLabel,
   excerpt,
+  experienceLabel,
+  payLabel,
   formatDate,
   isExpiringSoon,
   label,
@@ -406,7 +411,8 @@ export function JobCard({
         {job.seniority && job.seniority !== "unknown" && (
           <Fact icon={GraduationCap}>{label(SENIORITY_LABELS, job.seniority)}</Fact>
         )}
-        {job.salary && <Fact icon={PoundSterling}>{job.salary}</Fact>}
+        {payLabel(job) && <Fact icon={PoundSterling}>{payLabel(job)}</Fact>}
+        {experienceLabel(job) && <Fact icon={Timer}>{experienceLabel(job)}</Fact>}
       </ul>
 
       {admin && job.review_flags && job.review_flags.length > 0 && (
@@ -456,6 +462,7 @@ export function JobSheet({
   actions,
   appliedAt,
   onApply,
+  extras,
 }: {
   job: BoardJob | null;
   admin: boolean;
@@ -463,6 +470,8 @@ export function JobSheet({
   actions?: ReactNode;
   appliedAt?: string | undefined;
   onApply?: (() => void) | undefined;
+  /** Extra panels above the actions, e.g. the Fellow's application stage and feedback. */
+  extras?: ReactNode;
 }) {
   // The panel opens from state, not a Radix trigger, so remember what had focus (the card's title)
   // and put focus back there when it closes.
@@ -521,12 +530,14 @@ export function JobSheet({
               <dl className="grid grid-cols-2 gap-4 rounded-xl bg-muted/60 p-4 text-sm">
                 <div>
                   <dt className="text-muted-foreground">Salary / Pay Scale</dt>
-                  <dd className="mt-1 font-medium">{job.salary ?? "Not stated"}</dd>
+                  <dd className="mt-1 font-medium">{payLabel(job) ?? "Not stated"}</dd>
                 </div>
                 <div>
                   <dt className="text-muted-foreground">Job Type</dt>
                   <dd className="mt-1 font-medium">
-                    {label(OPPORTUNITY_LABELS, job.opportunity_type)}
+                    {[label(OPPORTUNITY_LABELS, job.opportunity_type), employmentLabel(job)]
+                      .filter(Boolean)
+                      .join(" · ")}
                   </dd>
                 </div>
                 <div className="col-span-2">
@@ -534,6 +545,8 @@ export function JobSheet({
                   <dd className="mt-1 font-medium">{eligibilitySummary(job)}</dd>
                 </div>
               </dl>
+
+              <Requirements job={job} />
 
               {admin && (
                 <section className="rounded-xl border p-4">
@@ -612,6 +625,7 @@ export function JobSheet({
               {job.source_attribution && (
                 <p className="text-xs text-muted-foreground">{job.source_attribution}</p>
               )}
+              {extras}
               <div className="flex flex-wrap gap-2">
                 {actions}
                 <Button asChild className={cn("rounded-full", !admin && "flex-1")}>
@@ -632,6 +646,49 @@ export function JobSheet({
         )}
       </SheetContent>
     </Sheet>
+  );
+}
+
+/** What the advert asks for, read from its own words. Hidden when it states none of it. */
+function Requirements({ job }: { job: BoardJob }) {
+  const experience = experienceLabel(job);
+  const qualifications = job.qualifications ?? [];
+  const languages = job.languages ?? [];
+  if (!experience && qualifications.length === 0 && languages.length === 0) return null;
+  return (
+    <section aria-labelledby="requirements-heading" className="rounded-xl border p-4">
+      <h3 id="requirements-heading" className="text-sm font-semibold">
+        What the advert asks for
+      </h3>
+      <ul className="mt-2 space-y-2 text-sm">
+        {experience && (
+          <li className="flex items-start gap-2">
+            <Timer className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+            {experience}
+          </li>
+        )}
+        {qualifications.length > 0 && (
+          <li className="flex items-start gap-2">
+            <GraduationCap className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+            <span>
+              <span className="sr-only">Required qualifications: </span>
+              {qualifications.join(", ")}
+            </span>
+          </li>
+        )}
+        {languages.length > 0 && (
+          <li className="flex items-start gap-2">
+            <Languages className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+            <span>
+              {languages.length === 1 ? "Language" : "Languages"}: {languages.join(", ")}
+            </span>
+          </li>
+        )}
+      </ul>
+      <p className="mt-2 text-xs text-muted-foreground">
+        Read from the advert. Check the employer's page for the full requirements.
+      </p>
+    </section>
   );
 }
 

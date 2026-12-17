@@ -319,6 +319,115 @@ export function createPayload(form: JobForm): Record<string, string> {
   return out;
 }
 
+// ---------------------------------------------------------------- details read from the advert
+
+/** Details ingestion reads from the advert (20261217000100); admins can correct them. */
+export const DETAIL_FIELDS = [
+  "experience_min_years",
+  "experience_max_years",
+  "qualifications",
+  "languages",
+  "working_hours",
+  "employment_basis",
+  "pay_min",
+  "pay_max",
+  "pay_currency",
+  "pay_period",
+] as const;
+export type DetailField = (typeof DETAIL_FIELDS)[number];
+export type DetailsForm = Record<DetailField, string>;
+
+export const EMPTY_DETAILS_FORM: DetailsForm = {
+  experience_min_years: "",
+  experience_max_years: "",
+  qualifications: "",
+  languages: "",
+  working_hours: "unknown",
+  employment_basis: "unknown",
+  pay_min: "",
+  pay_max: "",
+  pay_currency: "GBP",
+  pay_period: "unknown",
+};
+
+const LIST_FIELDS = new Set<DetailField>(["qualifications", "languages"]);
+const NUMBER_FIELDS = new Set<DetailField>([
+  "experience_min_years",
+  "experience_max_years",
+  "pay_min",
+  "pay_max",
+]);
+const PAY_FIELDS = new Set<DetailField>(["pay_min", "pay_max", "pay_currency", "pay_period"]);
+const splitList = (v: string) => [
+  ...new Set(
+    v
+      .split(",")
+      .map((x) => x.trim())
+      .filter(Boolean),
+  ),
+];
+
+export function detailsToForm(row: Partial<Record<DetailField, unknown>>): DetailsForm {
+  const form = { ...EMPTY_DETAILS_FORM };
+  for (const f of DETAIL_FIELDS) {
+    const v = row[f];
+    if (v === null || v === undefined || v === "") continue;
+    form[f] = Array.isArray(v) ? v.join(", ") : String(Number.isNaN(Number(v)) ? v : Number(v));
+  }
+  if (!row.pay_min && !row.pay_max && !row.pay_currency) form.pay_currency = "GBP";
+  return form;
+}
+
+/**
+ * Changed details, typed for admin_update_job (lists as arrays, blanks as null). Pay is saved as a
+ * group so the amount and its period stay consistent; every saved field is locked against discovery.
+ */
+export function detailChanges(
+  current: Partial<Record<DetailField, unknown>>,
+  form: DetailsForm,
+): Record<string, string | string[] | null> {
+  const baseline = detailsToForm(current);
+  const changed = DETAIL_FIELDS.filter((f) =>
+    LIST_FIELDS.has(f)
+      ? splitList(form[f]).join("|") !== splitList(baseline[f]).join("|")
+      : form[f].trim() !== baseline[f],
+  );
+  const out: Record<string, string | string[] | null> = {};
+  const fields = new Set(changed);
+  if (changed.some((f) => PAY_FIELDS.has(f))) PAY_FIELDS.forEach((f) => fields.add(f));
+  for (const f of fields) {
+    const v = form[f].trim();
+    out[f] = LIST_FIELDS.has(f)
+      ? splitList(v)
+      : f === "pay_currency"
+        ? v.toUpperCase() || null
+        : v || null;
+  }
+  return out;
+}
+
+export function validateDetailsForm(form: DetailsForm): string | null {
+  for (const f of NUMBER_FIELDS) {
+    const v = form[f].trim();
+    if (v && !(Number.isFinite(Number(v)) && Number(v) >= 0))
+      return "Experience and pay must be numbers (or blank).";
+    if (v && f.startsWith("experience") && !Number.isInteger(Number(v)))
+      return "Years of experience must be a whole number.";
+  }
+  const lo = Number(form.experience_min_years),
+    hi = Number(form.experience_max_years);
+  if (form.experience_min_years && form.experience_max_years && hi < lo)
+    return "Maximum years of experience is below the minimum.";
+  const pmin = Number(form.pay_min),
+    pmax = Number(form.pay_max);
+  if (form.pay_min && form.pay_max && pmax < pmin) return "Maximum pay is below the minimum.";
+  if (form.pay_currency.trim() && !/^[a-z]{3}$/i.test(form.pay_currency.trim()))
+    return "Pay currency is a three-letter code such as GBP.";
+  if ((form.pay_min.trim() || form.pay_max.trim()) && form.pay_period === "unknown")
+    return "Choose whether the pay is per year, month, week, day or hour.";
+  return null;
+}
+
 /** Client-side checks that match the database's own (the database still enforces them). */
 export function validateJobForm(form: JobForm): string | null {
   if (!form.title.trim()) return "Enter a job title.";

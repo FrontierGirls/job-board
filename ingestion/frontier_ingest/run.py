@@ -201,7 +201,7 @@ def process_source(source: Source, ctx: Context, *, db: Supabase | None, run_id:
             chunk = kept[i:i + UPSERT_CHUNK]
             res = db.rpc("ingest_upsert_jobs", {"p_run_id": run_id, "p_source_id": source.id,
                                                 "p_jobs": [j.to_payload() for j in chunk]}) or {}
-            for key in ("new", "updated", "reopened", "possible_duplicates", "errors"):
+            for key in ("new", "updated", "reopened", "possible_duplicates", "duplicates_linked", "errors"):
                 totals[key] += int(res.get(key) or 0)
             samples.extend(res.get("error_samples") or [])
         counts.update(totals)
@@ -300,6 +300,7 @@ def run_discovery(db: Supabase | None, *, run_id: str | None = None, trigger: st
             "reopened": total("reopened"),
             "flagged": total("flagged"),
             "possible_duplicates": total("possible_duplicates"),
+            "duplicates_linked": total("duplicates_linked"),
             "expired_missing": total("expired_missing"),
             "expired_deadline": expired_deadline,
             "expired_link": expired_links,

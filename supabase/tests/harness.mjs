@@ -106,7 +106,8 @@ export function job(overrides = {}) {
     seniority: "entry",
     role_family: "Business Analysis",
     description: "Help teams adopt AI tools.",
-    apply_url: "https://acme.example/jobs/1",
+    // One link per advert: identical links mean the same advert (certain duplicate, 20261217000100).
+    apply_url: `https://acme.example/jobs/${overrides.source_job_id ?? "job-1"}`,
     posted_at: new Date().toISOString(),
     deadline: null,
     uk_eligibility: "yes",

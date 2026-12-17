@@ -1,8 +1,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Archive, Check, Pencil, RotateCcw, Trash2, X } from "lucide-react";
+import { Archive, Check, Copy, Pencil, RotateCcw, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { DuplicateCompareDialog, isPossibleDuplicate } from "@/components/app/duplicates";
 import { JobEditorDialog } from "@/components/app/job-editor";
 import {
   AlertDialog,
@@ -226,8 +227,11 @@ export function ModerationActions({
   const [dialog, setDialog] = useState<Action | null>(null);
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [comparing, setComparing] = useState(false);
   // One click publishes: the administrator's Approve is the human check (client decision, 16 Dec).
-  const approve = useModeration();
+  // A role flagged as a possible duplicate shows the existing role side by side first.
+  const approve = useModeration(() => setComparing(false));
+  const flagged = isPossibleDuplicate(job);
   const status = job.status;
   const close = (o: boolean) => !o && setDialog(null);
 
@@ -239,11 +243,26 @@ export function ModerationActions({
             size={size}
             className="rounded-full bg-spring text-ink hover:bg-spring/80"
             disabled={approve.isPending}
-            onClick={() => approve.mutate({ action: "approve", jobId: job.id, note: null })}
+            onClick={() =>
+              flagged
+                ? setComparing(true)
+                : approve.mutate({ action: "approve", jobId: job.id, note: null })
+            }
           >
             <Check className="size-4" />
             {approve.isPending ? "Publishing…" : "Approve"}
           </Button>
+          {flagged && (
+            <Button
+              size={size}
+              variant="outline"
+              className="rounded-full border-sunshine bg-sunshine/40 hover:bg-sunshine/70"
+              onClick={() => setComparing(true)}
+            >
+              <Copy className="size-4" />
+              Compare
+            </Button>
+          )}
           <Button
             size={size}
             variant="outline"
@@ -301,6 +320,15 @@ export function ModerationActions({
         Edit
       </Button>
       {editing && <JobEditorDialog jobId={job.id} open onOpenChange={setEditing} />}
+      {comparing && (
+        <DuplicateCompareDialog
+          job={job}
+          open
+          onOpenChange={setComparing}
+          approving={approve.isPending}
+          onApprove={() => approve.mutate({ action: "approve", jobId: job.id, note: null })}
+        />
+      )}
       {dialog && dialog !== "approve" && (
         <NoteDialog job={job} action={dialog} open onOpenChange={close} />
       )}

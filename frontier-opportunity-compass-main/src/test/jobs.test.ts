@@ -23,7 +23,11 @@ import {
   whatsappDraft,
   type AdminJob,
   type FellowJob,
+  employmentLabel,
+  experienceLabel,
+  payLabel,
 } from "@/lib/jobs";
+import { detailChanges, detailsToForm, validateDetailsForm } from "@/lib/admin";
 import { errorMessage, safeNext } from "@/lib/errors";
 import { firstName } from "@/lib/names";
 
@@ -49,6 +53,16 @@ const base: FellowJob = {
   source_attribution: "Jobs by Example",
   published_at: "2026-12-14T10:00:00Z",
   relevance_rank: 2,
+  experience_min_years: null,
+  experience_max_years: null,
+  qualifications: [],
+  languages: [],
+  working_hours: "unknown",
+  employment_basis: "unknown",
+  pay_min: null,
+  pay_max: null,
+  pay_currency: null,
+  pay_period: "unknown",
 };
 const jobs: FellowJob[] = [
   base,
@@ -387,5 +401,82 @@ describe("Fellow sort options", () => {
     expect(ids("Recently posted")).toBe("acb");
     expect(ids("Closing soon")).toBe("cab");
     expect(ids("Closing latest")).toBe("acb");
+  });
+});
+
+describe("extracted listing details", () => {
+  it("keeps a contractor day rate as a day rate", () => {
+    expect(
+      payLabel({ ...base, salary: null, pay_min: 600, pay_currency: "GBP", pay_period: "day" }),
+    ).toBe("£600 per day");
+    expect(
+      payLabel({
+        ...base,
+        pay_min: 40000,
+        pay_max: 45000,
+        pay_currency: "GBP",
+        pay_period: "year",
+      }),
+    ).toBe("£40,000–£45,000 per year");
+    expect(
+      payLabel({ ...base, pay_min: null, pay_max: 30, pay_currency: "GBP", pay_period: "hour" }),
+    ).toBe("Up to £30 per hour");
+  });
+  it("falls back to the advert's salary text when the period is unknown", () => {
+    expect(payLabel({ ...base, salary: "Competitive", pay_min: 500, pay_period: "unknown" })).toBe(
+      "Competitive",
+    );
+    expect(payLabel({ ...base, salary: null })).toBeNull();
+  });
+  it("describes experience and employment", () => {
+    expect(experienceLabel({ experience_min_years: 3, experience_max_years: null })).toBe(
+      "3+ years' experience",
+    );
+    expect(experienceLabel({ experience_min_years: 2, experience_max_years: 4 })).toBe(
+      "2–4 years' experience",
+    );
+    expect(experienceLabel({ experience_min_years: 1 })).toBe("1+ year's experience");
+    expect(experienceLabel({})).toBeNull();
+    expect(employmentLabel({ employment_basis: "contract", working_hours: "full_time" })).toBe(
+      "Contract · Full time",
+    );
+    expect(employmentLabel({ employment_basis: "unknown", working_hours: "unknown" })).toBeNull();
+  });
+});
+
+describe("admin details form", () => {
+  const row = {
+    experience_min_years: 3,
+    experience_max_years: null,
+    qualifications: ["PRINCE2"],
+    languages: [],
+    working_hours: "full_time",
+    employment_basis: "contract",
+    pay_min: "600.00",
+    pay_max: null,
+    pay_currency: "GBP",
+    pay_period: "day",
+  };
+  it("round-trips a row without reporting changes", () => {
+    expect(detailChanges(row, detailsToForm(row))).toEqual({});
+  });
+  it("sends lists as arrays and the pay fields together", () => {
+    const form = { ...detailsToForm(row), qualifications: "PRINCE2, PMP, PMP", pay_max: "650" };
+    expect(detailChanges(row, form)).toEqual({
+      qualifications: ["PRINCE2", "PMP"],
+      pay_min: "600",
+      pay_max: "650",
+      pay_currency: "GBP",
+      pay_period: "day",
+    });
+  });
+  it("validates numbers, ranges and the pay period", () => {
+    const ok = detailsToForm(row);
+    expect(validateDetailsForm(ok)).toBeNull();
+    expect(validateDetailsForm({ ...ok, pay_min: "abc" })).toMatch(/numbers/);
+    expect(validateDetailsForm({ ...ok, experience_min_years: "2.5" })).toMatch(/whole/);
+    expect(validateDetailsForm({ ...ok, pay_max: "100" })).toMatch(/below the minimum/);
+    expect(validateDetailsForm({ ...ok, pay_period: "unknown" })).toMatch(/per year/);
+    expect(validateDetailsForm({ ...ok, pay_currency: "pounds" })).toMatch(/three-letter/);
   });
 });

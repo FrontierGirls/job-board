@@ -13,6 +13,7 @@ Rules come from the requirements workbook:
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
 
@@ -24,6 +25,7 @@ from .classify import (
     extract_eligibility,
     match_role_family,
 )
+from .extract import employment_basis, experience_years, languages, qualifications, resolve_pay, working_hours
 from .models import NormalisedJob, RawJob, RoleFamily, Source
 from .scoring import fit_score
 
@@ -100,6 +102,8 @@ def evaluate(
 
     geo = classify_geography(raw)
     flags: list[str] = []
+    if geo.from_advert and geo.uk_eligibility == "yes":
+        flags.append("uk_eligibility_from_advert")
     if geo.region == "outside_uk" or geo.uk_eligibility == "no":
         return Decision(False, "outside_uk")
     if geo.region == "unknown":
@@ -127,10 +131,21 @@ def evaluate(
         return Decision(False, "deadline_too_soon")
 
     opportunity_type = classify_opportunity_type(raw)
+    basis = employment_basis(raw.employment_type, raw.title, raw.description)
+    # The advert's own wording ("day rate", "outside IR35") can show a plain "job" is a contract. Only
+    # relabelled when that type is selected, so this never changes which roles discovery keeps.
+    if opportunity_type == "job" and basis in ("contract", "freelance") and basis in settings.opportunity_types:
+        opportunity_type = basis
     if opportunity_type not in settings.opportunity_types:
         return Decision(False, "opportunity_type_not_selected")
 
     eligibility_notes, sponsorship = extract_eligibility(raw.description)
+    experience = experience_years(raw.description)
+    pay, pay_flags = resolve_pay(raw.salary, raw.title, raw.description,
+                                 basis if basis != "unknown" else opportunity_type)
+    flags.extend(pay_flags)
+    # Stated text without any figure ("Competitive", "DOE") is kept as the source wrote it.
+    salary = pay.label if pay else (raw.salary if raw.salary and not re.search(r"\d", raw.salary) else None)
 
     job = NormalisedJob(
         source_job_id=raw.source_job_id,
@@ -144,7 +159,7 @@ def evaluate(
         seniority=seniority,
         role_family=family.family,
         description=raw.description,
-        salary=raw.salary,
+        salary=salary,
         source_url=raw.source_url,
         posted_at=raw.posted_at,
         source_updated_at=raw.source_updated_at,
@@ -158,6 +173,16 @@ def evaluate(
         fit_score=None,
         employer_verified_hint="employer_ats" if raw.employer_ats else None,
         raw=raw.raw,
+        experience_min_years=experience.min_years,
+        experience_max_years=experience.max_years,
+        qualifications=qualifications(raw.description),
+        languages=languages(raw.description),
+        working_hours=working_hours(raw.employment_type, raw.title, raw.description),
+        employment_basis=basis,
+        pay_min=pay.minimum if pay else None,
+        pay_max=pay.maximum if pay else None,
+        pay_currency=pay.currency if pay else None,
+        pay_period=pay.period if pay else "unknown",
     )
     job.fit_score = fit_score(job, family, now)
     return Decision(True, None, job, flags)

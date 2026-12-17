@@ -5,6 +5,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { AppHeader } from "@/components/app/app-header";
+import { PreferencesForm } from "@/components/app/engagement";
 import { useMyApplications } from "@/components/app/applications";
 import { RequireAuth } from "@/components/app/require-auth";
 import { useMySavedJobs } from "@/components/app/saved-jobs";
@@ -28,16 +29,21 @@ export const Route = createFileRoute("/account")({
 });
 
 function Panel({
+  id,
   title,
   description,
   children,
 }: {
+  id?: string;
   title: string;
   description?: string;
   children: ReactNode;
 }) {
   return (
-    <section className="rounded-[1.5rem] border border-border/80 bg-card p-6 shadow-card sm:p-8">
+    <section
+      id={id}
+      className="scroll-mt-24 rounded-[1.5rem] border border-border/80 bg-card p-6 shadow-card sm:p-8"
+    >
       <h2 className="font-display text-xl font-semibold tracking-[-0.02em]">{title}</h2>
       {description && (
         <p className="mt-1 text-sm leading-[1.7] text-muted-foreground">{description}</p>
@@ -191,6 +197,16 @@ function AccountPage() {
             </form>
           </Panel>
 
+          {!isAdmin && (
+            <Panel
+              id="preferences"
+              title="Job preferences"
+              description="Choose the kinds of roles you are looking for. Leave a group empty to see everything."
+            >
+              <PreferencesForm />
+            </Panel>
+          )}
+
           <Panel title="Sign-in and security">
             <div className="flex flex-wrap gap-3">
               <Button asChild variant="outline" className="h-11 rounded-full px-5">
@@ -208,8 +224,9 @@ function AccountPage() {
 
           <p className="flex items-start gap-2 px-1 text-sm leading-[1.7] text-muted-foreground">
             <LockKeyhole className="mt-1 size-4 shrink-0" />
-            Only you can see your saved roles and the applications you track. They are not shown to
-            other Fellows or in the admin portal.
+            Only you can see your saved roles, the applications you track, your preferences and your
+            feedback. Other Fellows never see them, and the Frontier team sees only anonymous
+            totals.
           </p>
         </div>
       </main>

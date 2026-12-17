@@ -80,6 +80,17 @@ class NormalisedJob:
     fit_score: int | None
     employer_verified_hint: str | None
     raw: dict[str, Any]
+    # Read from the advert's own words (frontier_ingest.extract); None / "unknown" / [] when not stated.
+    experience_min_years: int | None = None
+    experience_max_years: int | None = None
+    qualifications: list[str] = field(default_factory=list)
+    languages: list[str] = field(default_factory=list)
+    working_hours: str = "unknown"          # full_time | part_time | unknown
+    employment_basis: str = "unknown"       # permanent | fixed_term | contract | temporary | freelance | unknown
+    pay_min: float | None = None
+    pay_max: float | None = None
+    pay_currency: str | None = None
+    pay_period: str = "unknown"             # year | month | week | day | hour | unknown
     link_status: str | None = None
     link_http_status: int | None = None
     link_checked_at: datetime | None = None

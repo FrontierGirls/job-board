@@ -78,6 +78,28 @@ the `job_saves` table is readable (own rows only) but not writable by browser ro
 | `fellow_my_saved_jobs` | none | `[{ job_id, saved_at, title, company, location, region, apply_url, deadline, is_open }]`, newest first. Closed roles stay listed with `is_open = false`. |
 | `update_my_profile` | `p_full_name` | Sets the caller's own `profiles.full_name` (whitespace collapsed, empty = null, max 100 characters). Cannot change email, role or status. |
 
+### Listing details, application stages, reports, preferences and feedback (17 Dec 2026)
+
+Migrations `20261217000100_extraction_and_duplicates.sql` and `20261217000200_fellow_engagement_and_insights.sql`.
+
+- `fellow_jobs` gains public columns read from the advert's own words (unknown stays NULL / `'unknown'` / `{}`):
+  `experience_min_years`, `experience_max_years` (int), `qualifications`, `languages` (text[]),
+  `working_hours` (`full_time` | `part_time` | `unknown`),
+  `employment_basis` (`permanent` | `fixed_term` | `contract` | `temporary` | `freelance` | `unknown`),
+  `pay_min`, `pay_max` (numeric), `pay_currency` (ISO code), `pay_period` (`year` | `month` | `week` | `day` | `hour` | `unknown`).
+  A day rate is stored as a day rate (`£600 per day`), never converted to an annual estimate.
+- `fellow_my_applications()` now also returns `application_status` (`applied` | `interviewing` | `offer` | `unsuccessful`)
+  and `status_updated_at`.
+- `rpc('fellow_set_application_status', { p_job_id, p_status })`: the Fellow's own application only (mark it applied first).
+- `rpc('fellow_report_job', { p_job_id, p_reason, p_note? })`: reason `broken_link` | `outdated` | `inaccurate` | `other`;
+  live roles only; one open report per Fellow and role (a second one updates it). Adds the `fellow_report` review flag.
+- `rpc('fellow_preference_options')` → `{ role_families, regions, workplace_types }` (enabled categories only).
+- `rpc('fellow_set_preferences', { p_role_families, p_regions, p_workplace_types })`; read your own row from
+  `fellow_preferences` (RLS: own row only).
+- `rpc('fellow_rate_job', { p_job_id, p_rating, p_reason?, p_comment? })`: rating `good_fit` | `not_relevant`; reason
+  (not relevant only) `too_senior` | `wrong_location` | `wrong_field` | `poor_advert` | `other`. Read your own from `job_feedback`.
+- `job_reports`, `fellow_preferences`, `job_feedback`: RLS on, SELECT of own rows only, no browser writes.
+
 ## Admin operations (role = admin)
 
 Admins can `select` from `jobs`, `job_events`, `sources`, `discovery_runs`, `discovery_run_sources`, `role_families`,
@@ -121,6 +143,33 @@ supabase.from('job_events').select('*, actor:profiles(full_name,email)').eq('job
 supabase.from('discovery_runs').select('*, sources:discovery_run_sources(*, source:sources(name))').order('requested_at', { ascending: false })
 ```
 
+### Duplicates and insights (17 Dec 2026)
+
+- **Duplicate detection** runs inside `ingest_upsert_jobs` (and `admin_create_job`). It compares the new role with live
+  and pending roles by canonical application URL (`canonical_job_url`: no scheme, `www.`, tracking parameters or
+  fragment), employer job IDs from ATS links (`job_external_refs`: Greenhouse, Lever, Ashby, SmartRecruiters, Workable,
+  Workday, Reed, plus reference numbers stated in the advert), the employer (priority-employer aliases count as the
+  same employer), title and description similarity, and location.
+  - *Certain* (same link, same ATS ID, or same employer + same reference number): the new listing is stored as
+    `rejected`, `closed_reason = 'duplicate'`, hidden, linked through `possible_duplicate_of`. It never enters review.
+    Counted in run stats as `duplicates_linked`. Client decision, 17 Dec 2026.
+  - *Possible* (same employer, compatible location, similar title/description): `pending` with the `possible_duplicate`
+    flag and `duplicate_match` (`{ job_id, certainty, score, title_similarity, description_similarity, reasons[] }`).
+- `rpc('admin_duplicate_details', { p_job_id })` → `{ match, job, existing, linked[] }` for the side-by-side view.
+- `rpc('admin_resolve_duplicate', { p_job_id, p_is_duplicate, p_note? })`: `true` rejects, hides and links the role;
+  `false` clears the flag and remembers the dismissal so the pair is not flagged again.
+- `admin_update_job` accepts the listing-detail columns above (lists as JSON arrays). Pay fields lock as a group.
+- `rpc('admin_list_reports', { p_include_resolved? })` → reports grouped by role (counts, reasons, notes; reporters are
+  not identified). `rpc('admin_resolve_reports', { p_job_id, p_resolution, p_note? })`: `fixed` | `removed` | `no_issue`.
+- `rpc('admin_insights', { p_days? })` → totals for the period (`roles_discovered` (excluding duplicates),
+  `duplicates_linked`, `roles_approved`, `live_now`, `roles_saved`, `applications_recorded`, `interviews_secured`,
+  `offers`, `unsuccessful`, `engaged_fellows`, `active_fellows`, `feedback_good_fit`, `feedback_not_relevant`,
+  `open_reports`), `not_relevant_reasons`, `by_category[]` and 12 `weekly` buckets. Aggregates only.
+- `rpc('admin_activity_log', { p_limit?, p_before?, p_include_system? })` → job events with the actor's name
+  (newest first; system events only when asked).
+- `rpc('admin_system_health')` → `{ ok, problems[], last_run, last_scheduled_success_at }`. Problems: `run_failed`,
+  `sources_failed`, `run_stuck` (over 2 h), `schedule_missed` (no completed scheduled run in 30 h).
+
 ### Frontends using these operations
 
 The Lovable admin uses only the operations above. Its People tab calls `admin_list_people`, `admin_set_user_role`,
@@ -156,8 +205,9 @@ enabled employer on Adzuna with the documented `company` parameter and keeps onl
 
 - Job `status`: `pending` → `published` | `rejected`; `published` → `archived` | `expired` | `rejected`; any closed → `pending` (restore).
 - `review_flags`: `unknown_posting_date`, `unknown_deadline`, `uk_eligibility_unclear`, `location_unclear`,
-  `possible_duplicate`, `link_unverified`, `link_broken`.
-- `closed_reason`: `deadline_passed`, `missing_from_source`, `link_broken`, `archived_by_admin`.
+  `possible_duplicate`, `link_unverified`, `link_broken`, `duplicate`, `uk_eligibility_from_advert`,
+  `pay_period_inferred`, `pay_period_unclear`, `fellow_report`.
+- `closed_reason`: `deadline_passed`, `missing_from_source`, `link_broken`, `archived_by_admin`, `duplicate`.
 - Run `status`: `queued`, `running`, `completed`, `partial_failure`, `failed`.
 
 ## Replacing or removing the fallback frontend

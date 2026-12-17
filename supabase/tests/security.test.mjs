@@ -111,6 +111,26 @@ test("fellows cannot see pending jobs, private tables or admin/ingestion functio
     "fellow_my_saved_jobs()", "update_my_profile('x')"]) {
     await rejects(anon(() => db.query(`select public.${call}`)), /permission denied/);
   }
+  // Duplicates (20261217000100) and insights/reports (20261217000200): admin functions check the role;
+  // Fellow functions need a signed-in member; internal helpers are callable by nobody in the browser.
+  for (const call of ["admin_duplicate_details(gen_random_uuid())", "admin_resolve_duplicate(gen_random_uuid(), true)",
+    "admin_list_reports()", "admin_resolve_reports(gen_random_uuid(), 'fixed')", "admin_insights()",
+    "admin_activity_log()", "admin_system_health()"]) {
+    await rejects(fellow(() => db.query(`select public.${call}`)), /Administrator access required/);
+    await rejects(anon(() => db.query(`select public.${call}`)), /permission denied/);
+  }
+  for (const call of ["fellow_set_application_status(gen_random_uuid(), 'offer')", "fellow_report_job(gen_random_uuid(), 'other')",
+    "fellow_set_preferences('{}', '{}', '{}')", "fellow_rate_job(gen_random_uuid(), 'good_fit')"]) {
+    await rejects(anon(() => db.query(`select public.${call}`)), /permission denied/);
+  }
+  for (const call of ["_match_duplicate(gen_random_uuid())", "_employer_key('x')", "fellow_jobs_admin_count()",
+    "canonical_job_url('https://x.example')", "job_external_refs('a', 'b', 'c')"]) {
+    await rejects(fellow(() => db.query(`select public.${call}`)), /permission denied/);
+  }
+  for (const table of ["job_reports", "fellow_preferences", "job_feedback"]) {
+    await rejects(fellow(() => db.query(`insert into public.${table} (user_id) values ($1)`, [fellowId])), /permission denied/);
+    await rejects(anon(() => db.query(`select * from public.${table}`)), /permission denied/);
+  }
   await rejects(fellow(() => db.query("update public.profiles set role = 'admin' where id = $1", [fellowId])),
     /permission denied/);
   await rejects(fellow(() => db.query("update public.jobs set status = 'published'")), /permission denied/);

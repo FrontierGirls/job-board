@@ -147,7 +147,6 @@ export function SourcesPanel() {
 
   const all = useMemo(() => sources.data ?? [], [sources.data]);
   const connected = all.filter((s) => s.connector !== "catalogue" && s.connector !== "manual");
-  const catalogue = all.filter((s) => s.connector === "catalogue");
   const visible = useMemo(() => {
     const term = q.trim().toLowerCase();
     return connected.filter((s) => {
@@ -236,55 +235,6 @@ export function SourcesPanel() {
           ))}
         </ul>
       )}
-
-      <section aria-labelledby="catalogue-heading" className="mt-10">
-        <h2 id="catalogue-heading" className="font-display text-lg font-semibold">
-          Trusted-source catalogue ({catalogue.length})
-        </h2>
-        <p className="mt-1 mb-3 text-sm text-muted-foreground">
-          Sources from the requirements with no permitted automated feed yet. Monitor them by hand
-          (for example job-alert emails) and use Add Opportunity for good roles you find.
-        </p>
-        <div className="overflow-x-auto rounded-2xl border bg-card shadow-card">
-          <table className="w-full text-left text-sm">
-            <thead className="text-xs text-muted-foreground">
-              <tr>
-                <th scope="col" className="px-4 py-2 font-medium">
-                  Source
-                </th>
-                <th scope="col" className="px-4 py-2 font-medium">
-                  Method
-                </th>
-                <th scope="col" className="px-4 py-2 font-medium">
-                  Next step
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {catalogue.map((s) => (
-                <tr key={s.id} className="border-t align-top">
-                  <td className="px-4 py-2 font-medium">
-                    {s.website ? (
-                      <a
-                        href={s.website}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 underline-offset-4 hover:underline"
-                      >
-                        {s.name} <ExternalLink className="size-3" />
-                      </a>
-                    ) : (
-                      s.name
-                    )}
-                  </td>
-                  <td className="px-4 py-2 text-muted-foreground">{s.catalogue_method}</td>
-                  <td className="px-4 py-2">{s.notes}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
 
       <AddEmployerDialog open={adding} onOpenChange={setAdding} />
     </>

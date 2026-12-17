@@ -138,3 +138,43 @@ def test_api_deadline_wins_over_text(families):
     d = decide(raw(deadline=date(2027, 2, 1), deadline_source="reed:expirationDate",
                    description="Closing date: 4 January 2027"), families)
     assert d.job.deadline == date(2027, 2, 1) and "deadline_from_advert" not in d.job.review_flags
+
+
+def test_day_rate_contract_keeps_its_day_rate_and_extracted_details(families):
+    # Adzuna-style feed: the day rate arrives annualised; the advert states the real rate.
+    d = decide(raw(
+        title="Automation Consultant",
+        salary="£156,000",
+        description=(
+            "We are hiring an Automation Consultant on a 6 month initial contract at £600 per day outside IR35. "
+            "You will have 3+ years of experience automating business processes. "
+            "Must hold PRINCE2 Practitioner. Fluent Welsh speaker essential. "
+            "AWS certification would be a bonus. Full-time, Monday to Friday."
+        ),
+    ), families)
+    assert d.keep
+    j = d.job
+    assert j.salary == "£600 per day"
+    assert (j.pay_min, j.pay_max, j.pay_currency, j.pay_period) == (600, None, "GBP", "day")
+    assert j.opportunity_type == "contract" and j.employment_basis == "contract"
+    assert j.working_hours == "full_time"
+    assert (j.experience_min_years, j.experience_max_years) == (3, None)
+    assert j.qualifications == ["PRINCE2"]
+    assert j.languages == ["Welsh"]
+    payload = j.to_payload()
+    for key in ("pay_period", "qualifications", "languages", "experience_min_years", "employment_basis"):
+        assert key in payload
+
+
+def test_remote_role_uk_eligibility_from_the_advert_is_flagged_for_review(families):
+    d = decide(raw(location="Remote", remote=True,
+                   description="Fully remote. You must be based in the UK to apply."), families)
+    assert d.keep and d.job.uk_eligibility == "yes" and d.job.region == "uk_remote"
+    assert "uk_eligibility_from_advert" in d.job.review_flags
+    assert decide(raw(location="Remote", remote=True,
+                      description="Remote role. US residents only."), families).reason == "outside_uk"
+
+
+def test_text_only_salary_is_kept_and_numbers_are_normalised(families):
+    assert decide(raw(salary="Competitive"), families).job.salary == "Competitive"
+    assert decide(raw(salary="£30,000–£35,000"), families).job.salary == "£30,000–£35,000 per year"

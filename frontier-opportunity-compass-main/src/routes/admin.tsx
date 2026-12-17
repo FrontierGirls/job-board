@@ -17,6 +17,8 @@ import { AppHeader } from "@/components/app/app-header";
 import { RunDiscoveryButton, RunsPanel } from "@/components/app/discovery";
 import { JobEditorDialog } from "@/components/app/job-editor";
 import { EmptyState, FilterBar, JobSheet } from "@/components/app/job-ui";
+import { AlsoListedOn } from "@/components/app/duplicates";
+import { HealthBanner, InsightsTab } from "@/components/app/insights";
 import { DeleteJobsDialog, ModerationActions } from "@/components/app/moderation";
 import { PeoplePanel } from "@/components/app/people";
 import { PriorityEmployersPanel } from "@/components/app/priority-employers";
@@ -52,7 +54,16 @@ import { useRoleFamilies } from "@/lib/role-families";
 import { getSupabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 
-const TABS = ["review", "employers", "sources", "runs", "people", "settings", "weekly"] as const;
+const TABS = [
+  "review",
+  "insights",
+  "employers",
+  "sources",
+  "runs",
+  "people",
+  "settings",
+  "weekly",
+] as const;
 type AdminTab = (typeof TABS)[number];
 
 export const Route = createFileRoute("/admin")({
@@ -222,6 +233,8 @@ function AdminReview() {
           </div>
         </div>
 
+        <HealthBanner onShowRuns={() => setTab("runs")} />
+
         <Tabs value={tab} onValueChange={setTab} className="mt-6">
           <div className="-mx-4 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
             <TabsList className="w-max justify-start rounded-full">
@@ -232,6 +245,9 @@ function AdminReview() {
                     {pending}
                   </span>
                 )}
+              </TabsTrigger>
+              <TabsTrigger value="insights" className="rounded-full">
+                Insights
               </TabsTrigger>
               <TabsTrigger value="employers" className="rounded-full">
                 Priority Employers
@@ -422,6 +438,10 @@ function AdminReview() {
             )}
           </TabsContent>
 
+          <TabsContent value="insights" className="mt-5">
+            <InsightsTab onOpenJob={setOpenId} />
+          </TabsContent>
+
           <TabsContent value="employers" className="mt-5">
             <PriorityEmployersPanel />
           </TabsContent>
@@ -452,6 +472,7 @@ function AdminReview() {
         admin
         onClose={() => setOpenId(null)}
         actions={open ? <ModerationActions job={open} size="default" /> : null}
+        extras={open ? <AlsoListedOn job={open} /> : null}
       />
       <JobEditorDialog jobId={null} open={adding} onOpenChange={setAdding} />
     </div>

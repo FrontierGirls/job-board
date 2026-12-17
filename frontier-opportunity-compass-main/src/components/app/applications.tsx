@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, ExternalLink, Undo2 } from "lucide-react";
 import { toast } from "sonner";
 
+import { StageSelect } from "@/components/app/engagement";
 import { EmptyState, Pill } from "@/components/app/job-ui";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,8 +18,8 @@ import { errorMessage } from "@/lib/errors";
 import { formatDate, locationLabel, type BoardJob } from "@/lib/jobs";
 import { getSupabase } from "@/lib/supabase";
 
-// Application tracking: a Fellow records that they applied (on the employer's site).
-// Stored per user in the database; only the Fellow can see their own list.
+// Application tracking: a Fellow records that they applied (on the employer's site), then moves it
+// through Interviewing, Offer or Unsuccessful. Stored per user; only the Fellow can see their list.
 
 const KEY = ["fellow", "applications"] as const;
 
@@ -99,52 +100,66 @@ export function MyApplicationsList({ items }: { items: MyApplicationRow[] }) {
       />
     );
   }
+  const counts = new Map<string, number>();
+  for (const a of items)
+    counts.set(a.application_status, (counts.get(a.application_status) ?? 0) + 1);
   return (
-    <ul className="mt-4 grid gap-3">
-      {items.map((a) => (
-        <li
-          key={a.job_id}
-          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-4 shadow-card"
-        >
-          <div className="min-w-0">
-            <p className="font-semibold leading-snug">{a.title}</p>
-            <p className="text-sm text-muted-foreground">
-              {[a.company ?? "Employer not stated", a.location ?? locationLabel(a)].join(" · ")}
-            </p>
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              <Pill className="bg-spring text-ink">
-                <CheckCircle2 className="size-3" />
-                Applied {formatDate(a.applied_at)}
-              </Pill>
-              {a.is_open ? (
-                <Pill className="bg-secondary text-foreground">
-                  {a.deadline ? `Closes ${formatDate(a.deadline)}` : "Still open"}
+    <>
+      <p className="mt-2 text-sm text-muted-foreground" aria-live="polite">
+        {items.length} {items.length === 1 ? "application" : "applications"}
+        {(["interviewing", "offer"] as const)
+          .filter((s) => counts.get(s))
+          .map((s) => ` · ${counts.get(s)} ${s === "offer" ? "with an offer" : "interviewing"}`)
+          .join("")}
+        . Update the stage as you hear back.
+      </p>
+      <ul className="mt-4 grid gap-3">
+        {items.map((a) => (
+          <li
+            key={a.job_id}
+            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-4 shadow-card"
+          >
+            <div className="min-w-0">
+              <p className="font-semibold leading-snug">{a.title}</p>
+              <p className="text-sm text-muted-foreground">
+                {[a.company ?? "Employer not stated", a.location ?? locationLabel(a)].join(" · ")}
+              </p>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                <Pill className="border border-border bg-card text-muted-foreground">
+                  <CheckCircle2 className="size-3" />
+                  Applied {formatDate(a.applied_at)}
                 </Pill>
-              ) : (
-                <Pill className="bg-muted text-muted-foreground">No longer on the board</Pill>
-              )}
+                {a.is_open ? (
+                  <Pill className="bg-secondary text-foreground">
+                    {a.deadline ? `Closes ${formatDate(a.deadline)}` : "Still open"}
+                  </Pill>
+                ) : (
+                  <Pill className="bg-muted text-muted-foreground">No longer on the board</Pill>
+                )}
+              </div>
             </div>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button asChild size="sm" variant="outline" className="rounded-full">
-              <a href={a.apply_url} target="_blank" rel="noopener noreferrer">
-                View advert
-                <ExternalLink className="size-3.5" />
-              </a>
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              className="rounded-full"
-              disabled={setApplied.isPending}
-              onClick={() => setApplied.mutate({ jobId: a.job_id, applied: false })}
-            >
-              <Undo2 className="size-4" />
-              Remove
-            </Button>
-          </div>
-        </li>
-      ))}
-    </ul>
+            <div className="flex flex-wrap items-center gap-2">
+              <StageSelect jobId={a.job_id} value={a.application_status} title={a.title} />
+              <Button asChild size="sm" variant="outline" className="rounded-full">
+                <a href={a.apply_url} target="_blank" rel="noopener noreferrer">
+                  View advert
+                  <ExternalLink className="size-3.5" />
+                </a>
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="rounded-full"
+                disabled={setApplied.isPending}
+                onClick={() => setApplied.mutate({ jobId: a.job_id, applied: false })}
+              >
+                <Undo2 className="size-4" />
+                Remove
+              </Button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }

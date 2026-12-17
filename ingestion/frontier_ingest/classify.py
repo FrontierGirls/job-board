@@ -11,6 +11,7 @@ import unicodedata
 from dataclasses import dataclass
 from datetime import date, timedelta
 
+from .extract import experience_years, remote_uk_statement
 from .models import RawJob, RoleFamily
 
 # ---------------------------------------------------------------------------
@@ -280,6 +281,7 @@ class Geography:
     region: str
     workplace_type: str
     uk_eligibility: str
+    from_advert: bool = False   # UK eligibility read from the advert's own sentences: an admin checks it
 
 
 _TITLE_PLACE_RE = re.compile(r"\(([^)]*)\)|[-–—|,]\s*([^-–—|,()]+)$")
@@ -304,7 +306,7 @@ def classify_geography(job: RawJob) -> Geography:
     # Location unclear: a place named in the title, or the source's own scope, can still settle it.
     from_title = title_region(job.title)
     if from_title == "outside_uk" or (from_title == "unknown" and job.non_uk_unless_stated):
-        return Geography("outside_uk", geo.workplace_type, "no")
+        return Geography("outside_uk", geo.workplace_type, "no", geo.from_advert)
     return geo
 
 
@@ -318,13 +320,20 @@ def _classify_geography(job: RawJob) -> Geography:
         eligibility = remote_uk_eligibility(parts)
         if codes and codes <= UK_COUNTRY_CODES:
             eligibility = "yes"
+        from_advert = False
+        if eligibility == "unknown":
+            # The listing's location fields do not settle it; an explicit sentence in the advert can
+            # ("You must be based in the UK", "US residents only").
+            stated = remote_uk_statement(job.description)
+            if stated != "unknown":
+                eligibility, from_advert = stated, True
         if eligibility == "yes":
             region = location_region if location_region in ("london", "north_west") else "uk_remote"
         elif eligibility == "no":
             region = "outside_uk"
         else:
             region = "unknown"
-        return Geography(region, workplace, eligibility)
+        return Geography(region, workplace, eligibility, from_advert)
 
     region = location_region
     if region == "unknown" and codes:
@@ -376,19 +385,9 @@ def match_role_family(title: str, families: list[RoleFamily]) -> FamilyMatch | N
     return best[2] if best else None
 
 
-YEARS_RE = re.compile(
-    r"(?:minimum of |at least |min\.? )?(\d{1,2})\s*(?:\+|plus)?\s*(?:-|–|to)?\s*(\d{1,2})?\s*\+?\s*years?'?\s*(?:of\s+)?"
-    r"(?:relevant\s+|professional\s+|proven\s+|commercial\s+|hands[- ]on\s+|work\s+)?experience",
-    re.IGNORECASE,
-)
-
-
 def required_years(description: str | None) -> int | None:
-    if not description:
-        return None
-    years = [int(m.group(1)) for m in YEARS_RE.finditer(description)]
-    years = [y for y in years if 0 < y < 30]
-    return min(years) if years else None
+    """Minimum years of experience the advert requires (desirable sentences are ignored)."""
+    return experience_years(description).min_years
 
 
 def classify_seniority(job: RawJob) -> str:
@@ -409,7 +408,8 @@ def classify_seniority(job: RawJob) -> str:
         if years >= 3:
             return "mid"
         return "junior"
-    if any_phrase(hint, ["mid", "mid senior", "intermediate", "experienced"]):
+    if any_phrase(hint, ["mid", "mid senior", "intermediate", "experienced"]) \
+            or any_phrase(t, ["mid level", "mid", "intermediate", "experienced"]):
         return "mid"
     return "unknown"
 

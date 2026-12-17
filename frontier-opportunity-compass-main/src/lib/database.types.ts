@@ -22,6 +22,30 @@ export type OpportunityType =
 export type Seniority = "entry" | "junior" | "mid" | "senior" | "unknown";
 export type TriState = "yes" | "no" | "unknown";
 export type Sponsorship = "offered" | "not_offered" | "unknown";
+export type WorkingHours = "full_time" | "part_time" | "unknown";
+export type EmploymentBasis =
+  "permanent" | "fixed_term" | "contract" | "temporary" | "freelance" | "unknown";
+export type PayPeriod = "year" | "month" | "week" | "day" | "hour" | "unknown";
+export type ApplicationStatus = "applied" | "interviewing" | "offer" | "unsuccessful";
+export type ReportReason = "broken_link" | "outdated" | "inaccurate" | "other";
+export type FeedbackRating = "good_fit" | "not_relevant";
+export type FeedbackReason =
+  "too_senior" | "wrong_location" | "wrong_field" | "poor_advert" | "other";
+
+/** Details read from the advert's own words (20261217000100). Unknown stays null / "unknown" / []. */
+export type ListingDetails = {
+  experience_min_years: number | null;
+  experience_max_years: number | null;
+  qualifications: string[];
+  languages: string[];
+  working_hours: WorkingHours;
+  employment_basis: EmploymentBasis;
+  pay_min: number | null;
+  pay_max: number | null;
+  pay_currency: string | null;
+  pay_period: PayPeriod;
+};
+
 export type RunStatus = "queued" | "running" | "completed" | "partial_failure" | "failed";
 export type Connector =
   | "adzuna"
@@ -91,7 +115,11 @@ export type JobRow = {
   reviewed_by: string | null;
   created_at: Timestamp;
   updated_at: Timestamp;
-};
+  canonical_apply_url: string | null;
+  external_refs: string[];
+  /** Internal duplicate detection result; never shown to Fellows. */
+  duplicate_match: Json;
+} & ListingDetails;
 
 export type FellowJobRow = {
   id: string;
@@ -114,12 +142,16 @@ export type FellowJobRow = {
   published_at: Timestamp | null;
   /** 1 = most relevant live role (order of the hidden fit score; the score is never exposed). */
   relevance_rank: number;
-};
+} & ListingDetails;
 
 export type JobApplicationRow = {
   user_id: string;
   job_id: string;
   applied_at: Timestamp;
+  status: ApplicationStatus;
+  status_updated_at: Timestamp | null;
+  interviewing_at: Timestamp | null;
+  offer_at: Timestamp | null;
 };
 
 export type MyApplicationRow = {
@@ -132,6 +164,8 @@ export type MyApplicationRow = {
   apply_url: string;
   deadline: string | null;
   is_open: boolean;
+  application_status: ApplicationStatus;
+  status_updated_at: Timestamp | null;
 };
 
 export type MySavedJobRow = {
@@ -147,6 +181,53 @@ export type MySavedJobRow = {
 };
 
 export type JobSaveRow = { user_id: string; job_id: string; saved_at: Timestamp };
+
+export type JobReportRow = {
+  id: string;
+  job_id: string;
+  user_id: string | null;
+  reason: ReportReason;
+  note: string | null;
+  created_at: Timestamp;
+  resolved_at: Timestamp | null;
+  resolved_by: string | null;
+  resolution: "fixed" | "removed" | "no_issue" | null;
+  resolution_note: string | null;
+};
+
+export type FellowPreferencesRow = {
+  user_id: string;
+  role_families: string[];
+  regions: Region[];
+  workplace_types: WorkplaceType[];
+  updated_at: Timestamp;
+};
+
+export type JobFeedbackRow = {
+  user_id: string;
+  job_id: string;
+  rating: FeedbackRating;
+  reason: FeedbackReason | null;
+  comment: string | null;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+};
+
+/** Admin activity log entry (admin_activity_log). */
+export type ActivityRow = {
+  id: number;
+  created_at: Timestamp;
+  action: string;
+  from_status: string | null;
+  to_status: string | null;
+  note: string | null;
+  details: Json;
+  job_id: string;
+  job_title: string;
+  company: string | null;
+  actor_id: string | null;
+  actor_name: string | null;
+};
 
 export type ProfileRow = {
   id: string;
@@ -415,6 +496,10 @@ export type Database = {
       role_families: ReadOnlyTable<RoleFamilyRow>;
       app_settings: ReadOnlyTable<SettingRow>;
       job_applications: ReadOnlyTable<JobApplicationRow>;
+      job_saves: ReadOnlyTable<JobSaveRow>;
+      job_reports: ReadOnlyTable<JobReportRow>;
+      fellow_preferences: ReadOnlyTable<FellowPreferencesRow>;
+      job_feedback: ReadOnlyTable<JobFeedbackRow>;
     };
     Views: {
       fellow_jobs: { Row: FellowJobRow; Relationships: [] };
@@ -439,6 +524,48 @@ export type Database = {
       fellow_unsave_job: { Args: { p_job_id: string }; Returns: undefined };
       fellow_my_saved_jobs: { Args: never; Returns: MySavedJobRow[] };
       update_my_profile: { Args: { p_full_name: string | null }; Returns: ProfileRow };
+      fellow_set_application_status: {
+        Args: { p_job_id: string; p_status: ApplicationStatus };
+        Returns: JobApplicationRow;
+      };
+      fellow_report_job: {
+        Args: { p_job_id: string; p_reason: ReportReason; p_note?: string | null };
+        Returns: JobReportRow;
+      };
+      fellow_set_preferences: {
+        Args: { p_role_families: string[]; p_regions: string[]; p_workplace_types: string[] };
+        Returns: FellowPreferencesRow;
+      };
+      fellow_preference_options: { Args: never; Returns: Json };
+      fellow_rate_job: {
+        Args: {
+          p_job_id: string;
+          p_rating: FeedbackRating;
+          p_reason?: FeedbackReason | null;
+          p_comment?: string | null;
+        };
+        Returns: JobFeedbackRow;
+      };
+      admin_duplicate_details: { Args: { p_job_id: string }; Returns: Json };
+      admin_resolve_duplicate: {
+        Args: { p_job_id: string; p_is_duplicate: boolean; p_note?: string | null };
+        Returns: JobRow;
+      };
+      admin_list_reports: { Args: { p_include_resolved?: boolean }; Returns: Json };
+      admin_resolve_reports: {
+        Args: {
+          p_job_id: string;
+          p_resolution: "fixed" | "removed" | "no_issue";
+          p_note?: string | null;
+        };
+        Returns: number;
+      };
+      admin_insights: { Args: { p_days?: number | null }; Returns: Json };
+      admin_activity_log: {
+        Args: { p_limit?: number; p_before?: string | null; p_include_system?: boolean };
+        Returns: ActivityRow[];
+      };
+      admin_system_health: { Args: never; Returns: Json };
       admin_approve_job: {
         Args: { p_job_id: string; p_checklist: Json; p_note?: string | null };
         Returns: JobRow;
