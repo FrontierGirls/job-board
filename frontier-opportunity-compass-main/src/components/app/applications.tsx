@@ -115,13 +115,15 @@ export function MyApplicationsList({
     counts.set(a.application_status, (counts.get(a.application_status) ?? 0) + 1);
   return (
     <>
-      <p className="mt-2 text-sm text-muted-foreground" aria-live="polite">
-        {items.length} {items.length === 1 ? "application" : "applications"}
-        {(["interviewing", "offer"] as const)
-          .filter((s) => counts.get(s))
-          .map((s) => ` · ${counts.get(s)} ${s === "offer" ? "with an offer" : "interviewing"}`)
-          .join("")}
-      </p>
+      {/* The tab already shows how many applications there are; only add the stages. */}
+      {(counts.get("interviewing") || counts.get("offer")) && (
+        <p className="mt-2 text-sm text-muted-foreground" aria-live="polite">
+          {(["interviewing", "offer"] as const)
+            .filter((s) => counts.get(s))
+            .map((s) => `${counts.get(s)} ${s === "offer" ? "with an offer" : "interviewing"}`)
+            .join(" · ")}
+        </p>
+      )}
       <ul className="mt-4 grid gap-3">
         {items.map((a) => (
           <li

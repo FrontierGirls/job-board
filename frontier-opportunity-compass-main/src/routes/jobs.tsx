@@ -427,11 +427,11 @@ function FellowBoard() {
             <>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="text-sm text-muted-foreground" aria-live="polite">
-                  {query.isSuccess && (
+                  {/* The tab already shows the total; only say how many match a filter. */}
+                  {query.isSuccess && filtered && (
                     <>
-                      <span className="font-semibold text-ink">{visible.length}</span>{" "}
-                      {visible.length === 1 ? "role" : "roles"}
-                      {filtered ? ` of ${jobs.length}` : ""}
+                      <span className="font-semibold text-ink">{visible.length}</span> of{" "}
+                      {jobs.length} roles
                     </>
                   )}
                 </p>
